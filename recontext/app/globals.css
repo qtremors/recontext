@@ -1,0 +1,54 @@
+@import "tailwindcss";
+
+@theme {
+  /* Cosmic Night Palette */
+  --color-background: #020410; /* Deep Space Black */
+  --color-foreground: #e2e8f0;
+
+  --color-primary: #3b82f6;
+  --color-primary-foreground: #ffffff;
+
+  --color-secondary: #0f172a;
+  --color-secondary-foreground: #ffffff;
+
+  --color-muted: #64748b;
+  --color-muted-foreground: #94a3b8;
+
+  --color-accent: #8b5cf6; /* Violet */
+  --color-accent-foreground: #ffffff;
+
+  --color-border: #1e293b;
+  --color-card: #0f172a;
+  --color-card-foreground: #e2e8f0;
+
+  --font-sans: 'Inter', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+}
+
+/* Base Styles */
+body {
+  background-color: var(--color-background);
+  color: var(--color-foreground);
+  font-family: var(--font-sans);
+  background-image: 
+    radial-gradient(circle at 50% 0%, #1e1b4b 0%, transparent 40%),
+    radial-gradient(circle at 80% 10%, #312e81 0%, transparent 20%);
+  background-attachment: fixed;
+  @apply antialiased;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-border);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-muted);
+}
