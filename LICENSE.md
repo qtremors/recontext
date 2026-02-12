@@ -1,35 +1,69 @@
-# Tremors Source License (TSL)
+# License
 
-> **Version:** 1.0  
-> **Effective Date:** 2026-01-23
+**Version 1.0**
 
-## 1. Preamble
-
-This license allows for the viewing, forking, and modification of the source code for personal or educational use. It ensures that the original creators receive proper credit for their work.
-
-## 2. Permissions
-
-You are essentially free to:
-- **View** the source code.
-- **Fork** the repository for personal use.
-- **Modify** the code for your own private projects.
-- **Learn** from the architecture and implementation.
-
-## 3. Conditions
-
-### 3.1 Mandatory Attribution
-Any usage of this code, whether modified or unmodified, must noticeably attribute **Tremors** as the original author. This includes keeping the footer link ("Made with ❤️ by Tremors") and the license file intact.
-
-### 3.2 Non-Commercial Use
-You may **NOT** use this source code, or any derivative works, for commercial purposes without explicit written permission from the copyright holder. This includes:
-- Selling the software.
-- Using it as a codebase for a paid product.
-- Charging for access to a deployed instance.
-
-## 4. Disclaimer
-
-THIS SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+**Copyright © 2025-2026 [Tremors](https://github.com/qtremors). All rights reserved.**
 
 ---
 
-**Copyright (c) 2026 Tremors Research Hub**
+## Summary
+
+| Action | Allowed | Conditions |
+|--------|---------|------------|
+| View and learn from code | ✅ | None |
+| Fork and modify | ✅ | Credit required |
+| Personal use | ✅ | None |
+| Commercial use | ❌ | Requires permission |
+| Claim as your own | ❌ | Not allowed |
+
+---
+
+## Terms
+
+### Permitted
+
+- View, download, and study the source code
+- Fork the repository and create derivative works
+- Use the code for personal, non-commercial projects
+- Reference in portfolios, articles, or educational content
+
+### Required
+
+If you fork or build upon this project, you must:
+
+- Credit the original author [Tremors](https://github.com/qtremors) in your README or credits section
+- Include a link to the original repository: `https://github.com/qtremors/recontext`
+
+### Not Permitted
+
+- Commercial use without written permission
+- Claiming the original code as your own work
+- Removing or hiding attribution notices
+- Redistributing without attribution
+
+---
+
+## Attribution
+
+Include the following (or similar) in derivative works:
+
+```
+Based on ReConText by Tremors (https://github.com/qtremors)
+https://github.com/qtremors/recontext
+```
+
+---
+
+## Commercial Use
+
+For commercial licensing inquiries, contact via **[GitHub](https://github.com/qtremors)**
+
+---
+
+## Disclaimer
+
+This software is provided "as is", without warranty of any kind. The author is not liable for any damages arising from its use.
+
+---
+
+**© 2025-2026 [Tremors](https://github.com/qtremors)**

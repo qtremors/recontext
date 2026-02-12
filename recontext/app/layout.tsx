@@ -5,6 +5,10 @@ import { Navbar } from "@/components/ui/Navbar";
 export const metadata: Metadata = {
   title: "ReConText",
   description: "Developer Cheat Sheets & Knowledge Base",
+  icons: {
+    icon: "/recontext.png",
+    apple: "/recontext.png",
+  },
 };
 
 export default function RootLayout({

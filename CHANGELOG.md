@@ -2,18 +2,19 @@
 
 > **Project:** ReConText  
 > **Version:** 0.1.0  
-> **Last Updated:** 2026-01-23
+> **Last Updated:** 2026-02-12
 
 ---
 
 ## [0.1.0] - 2026-01-23
 
 ### Added
-- **Top Navbar**: Replaced global sidebar with accessible Top Navbar.
-- **Table of Contents**: Added sticky left-sidebar TOC for note pages.
-- **MDX Components**: `CodeTabs` for grouped code blocks and `Callout` for alerts.
+- **Top Navbar**: Sticky navigation with search mockup and responsive menu.
+- **Table of Contents**: Sticky left-sidebar TOC with scroll-aware active highlighting.
+- **MDX Components**: `CodeTabs` for grouped code blocks, `Callout` for styled alert boxes, `Pre` for enhanced code blocks with copy button.
 - **Design System**: "Cosmic Night" theme with `Card`, `Badge`, and `Button` components.
-- **Search**: Client-side search UI (mockup).
+- **Smart Content**: Auto-inferred metadata (title, date, difficulty, reading time) from markdown files.
+- **Content Filtering**: Category filter tabs on home page.
 
 ### Changed
 - Migrated from Jekyll/Legacy HTML to Next.js 14 App Router.
@@ -23,5 +24,3 @@
 ### Removed
 - Legacy `assets` folder.
 - `_config.yml` and other Jekyll configuration files.
-
----
