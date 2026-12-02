@@ -1,248 +1,213 @@
-# ReConText - Developer Documentation
+# ReConText Developer Guide
 
-> Comprehensive documentation for developers working on ReConText.
+How ReConText is built, how to set it up, and the rules the code follows.
 
-**Version:** 0.1.0 | **Last Updated:** 2026-02-12
+**Version:** 0.0.3 | **Last Updated:** 2026-12-02
 
 ---
 
-## Table of Contents
+## Contents
 
-- [Architecture Overview](#architecture-overview)
-- [Project Structure](#project-structure)
-- [Configuration](#configuration)
-- [Content Creation](#content-creation)
-- [Key Components](#key-components)
+- [Overview](#overview)
+- [Setup](#setup)
+- [Structure](#structure)
+- [Data Model](#data-model)
+- [Auth](#auth)
+- [Repo Sync](#repo-sync)
+- [Capture Syntax](#capture-syntax)
+- [REST API](#rest-api)
+- [MCP Server](#mcp-server)
+- [Rules the Code Follows](#rules-the-code-follows)
+- [Testing](#testing)
 - [Troubleshooting](#troubleshooting)
-- [Contributing](#contributing)
 
 ---
 
-## Architecture Overview
+## Overview
 
-ReConText follows a **static-first MDX** architecture:
+One Next.js app on Vercel serves the web UI, the REST API for the Android app, and the MCP endpoint for agents. All three call the same service layer in `lib/services`, which owns every database query.
 
-```
-┌──────────────────────────────────────────────────────────────┐
-│                     Content Layer                            │
-│         Markdown files in /content (drop-in workflow)        │
-└──────────────────────────────────────────────────────────────┘
-                              │
-                              ▼
-┌──────────────────────────────────────────────────────────────┐
-│                    Processing Layer                          │
-│     gray-matter (frontmatter) + next-mdx-remote (render)     │
-│     rehype-pretty-code (syntax) + remark-gfm (tables)        │
-└──────────────────────────────────────────────────────────────┘
-                              │
-                              ▼
-┌──────────────────────────────────────────────────────────────┐
-│                   Presentation Layer                         │
-│        Next.js 16 App Router + Tailwind v4 + Framer Motion   │
-│        "Cosmic Night" theme with glassmorphism               │
-└──────────────────────────────────────────────────────────────┘
+```mermaid
+graph TD
+    A["Web UI (server components)"] -->|server actions| S["lib/services"]
+    B["Android / scripts"] -->|"/api/v1 + API token"| S
+    C["Agents"] -->|"/api/mcp + API token"| S
+    S --> D["Drizzle (neon-http)"]
+    D --> N[("Neon Postgres")]
+    S -->|repo list| G["GitHub API"]
 ```
 
-### Key Design Decisions
+| Area | Version |
+|------|---------|
+| Next.js / React | 16.1 / 19.2 (React Compiler on) |
+| Database | Neon Postgres, `@neondatabase/serverless` HTTP driver, Drizzle ORM 0.45 |
+| Auth | Better Auth 1.7, GitHub provider |
+| MCP | `mcp-handler` 2.5 on `@modelcontextprotocol/server` 2.4 |
+| Styling | Tailwind CSS 4, `lucide-react` icons |
+| Tests | Node's built-in test runner (`node --test`, native TypeScript) |
 
-| Decision | Rationale |
-|----------|-----------|
-| File-system based content | No database needed — just drop `.md` files |
-| Auto-inferred metadata | Reduces friction when adding notes (title, date, difficulty, reading time) |
-| `next-mdx-remote` (RSC) | Server-side MDX rendering with custom React components |
-| Tailwind v4 `@theme` tokens | Single source of truth for the design system |
+## Setup
 
----
+### 1. Neon
 
-## Project Structure
+Create a Neon project, or add the Neon integration in Vercel with the env prefix `DATABASE`, which fills in `DATABASE_URL`. Leave per-deployment database branches off: deploys don't run migrations. Put `DATABASE_URL` in `recontext/.env.local`, then run migrations from `recontext/`:
 
+```bash
+npx drizzle-kit migrate
 ```
+
+`drizzle.config.ts` loads `.env.local` itself; without the file it uses the shell environment.
+
+### 2. GitHub App
+
+GitHub → Settings → Developer settings → GitHub Apps → New GitHub App.
+
+| Field | Value |
+|-------|-------|
+| Callback URLs | `https://<app>/api/auth/callback/github` and `http://localhost:3000/api/auth/callback/github` |
+| Request user authorization during installation | Off (sign-in starts from the app, which sets the OAuth state) |
+| Webhook | Off |
+| Repository permissions → Metadata | Read-only |
+| Account permissions → Email addresses | Read-only |
+| Where can this app be installed | Only on this account |
+
+Generate a client secret, then **install the app** on your account with access to **all repositories**. Repo listing only returns repos the app is installed on. A classic OAuth App also works, but it only sees private repos with the broad `repo` scope, so the GitHub App is preferred.
+
+### 3. Environment
+
+Copy `recontext/.env.example` to `.env.local` and fill it in. On Vercel, set the same variables and set the project's **Root Directory** to `recontext`.
+
+| Variable | Purpose |
+|----------|---------|
+| `DATABASE_URL` | Neon connection string |
+| `BETTER_AUTH_SECRET` | Session signing secret, 32+ random characters |
+| `BETTER_AUTH_URL` | Public URL, no trailing slash |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | GitHub App credentials |
+| `ALLOWED_GITHUB_USERS` | Comma-separated logins allowed to sign in |
+
+Nothing reads these at import time, so `next build` works without them.
+
+## Structure
+
+```text
 recontext/
-├── content/                  # Raw markdown files (outside Next.js app)
-│   ├── python/               # Topic collection
-│   │   ├── python_beginner.md
-│   │   ├── python_intermediate.md
-│   │   ├── fastapi.md
-│   │   └── features-showcase.md
-│   └── django/
-│       └── django_beginner.md
-├── recontext/                # Next.js Application
-│   ├── app/                  # App Router
-│   │   ├── layout.tsx        # Root layout (Navbar, footer, metadata)
-│   │   ├── page.tsx          # Home page (card grid + filter tabs)
-│   │   ├── globals.css       # Tailwind theme + base styles
-│   │   └── [collection]/     # Dynamic routes
-│   │       ├── page.tsx      # Collection listing page
-│   │       └── [slug]/
-│   │           └── page.tsx  # Individual note page (MDX rendering)
-│   ├── components/
-│   │   ├── NoteCard.tsx      # Card component for home grid
-│   │   ├── ui/               # Generic UI components
-│   │   │   ├── Badge.tsx
-│   │   │   ├── Button.tsx
-│   │   │   ├── Card.tsx
-│   │   │   ├── Navbar.tsx
-│   │   │   └── Sidebar.tsx
-│   │   └── mdx/              # MDX-specific components
-│   │       ├── Callout.tsx   # Alert boxes (note, warning, danger, etc.)
-│   │       ├── CodeTabs.tsx  # Tabbed code blocks
-│   │       ├── Pre.tsx       # Enhanced code block with copy button
-│   │       └── TableOfContents.tsx
-│   ├── lib/
-│   │   └── content.ts        # Content parsing & metadata inference
-│   ├── scripts/
-│   │   └── clean_content.js  # Strip legacy Jekyll tags from markdown
-│   └── public/
-│       └── recontext.png     # Logo / favicon
-├── Templates/                # Documentation templates
-├── README.md                 # User-facing documentation
-├── DEVELOPMENT.md            # This file
-├── CHANGELOG.md              # Version history
-├── TASKS.md                  # Project task tracker
-└── LICENSE.md                # License terms
+  app/
+    (app)/layout.tsx        Signed-in shell; schedules background repo sync with after()
+    (app)/inbox, p/[slug]   Threads (Inbox and one per project)
+    (app)/search, settings
+    actions.ts              Server actions for every UI mutation
+    api/auth/[...all]       Better Auth handler
+    api/v1/...              REST API
+    api/mcp                 MCP endpoint
+  components/               Client UI: Shell, Thread, IdeaList, IdeaItem, Composer, settings controls
+  lib/
+    capture.ts              Pure parsing: /slug, slugs, completion ranking, linkify (no imports)
+    db/schema.ts            Drizzle schema (auth + app tables)
+    services/               ideas, projects, github, tokens
+    auth.ts, session.ts     Better Auth instance and per-request user
+    api.ts                  Token auth and JSON helpers for REST routes
+  drizzle/                  Generated SQL migrations
+  tests/                    node:test suites
 ```
 
----
+## Data Model
 
-## Configuration
+| Table | Holds |
+|-------|-------|
+| `user`, `session`, `account`, `verification` | Better Auth tables. `user` adds `github_login` and `repos_synced_at`. |
+| `projects` | One per repo (`github_repo_id` set) or manual project (null). Unique `(user_id, slug)` and `(user_id, github_repo_id)`. |
+| `ideas` | `project_id` null means Inbox. `status` is `open`, `done` or `dropped`; `closed_at` is set when it leaves `open`. `search` is a generated `tsvector` with a GIN index. |
+| `api_tokens` | SHA-256 of each token plus a display prefix. Plain tokens are shown once and never stored. |
 
-### Next.js (`next.config.ts`)
+Deleting a project sets its ideas' `project_id` to null, moving them to the Inbox.
 
-| Setting | Value | Description |
-|---------|-------|-------------|
-| `reactCompiler` | `true` | Enables the React Compiler for automatic optimisation |
+Change the schema in `lib/db/schema.ts`, then run `npm run db:generate` and commit the new file in `drizzle/`.
 
-### TypeScript (`tsconfig.json`)
+## Auth
 
-| Setting | Value | Description |
-|---------|-------|-------------|
-| `strict` | `true` | Full strict mode enabled |
-| `paths.@/*` | `./*` | Alias for imports from the app root |
+- **Web:** Better Auth sessions (cookie). `requireUser()` in `lib/session.ts` guards every page and server action.
+- **Allow list:** `databaseHooks.user.create.before` rejects logins outside `ALLOWED_GITHUB_USERS`. `session.create.before` re-checks on every sign-in, so removing a login locks it out.
+- **API and MCP:** `Authorization: Bearer rct_...` tokens from Settings, checked by `verifyToken()`. `last_used_at` is written at most every 5 minutes.
 
-### Tailwind (`globals.css` `@theme`)
+## Repo Sync
 
-All design tokens are defined in `globals.css` under the `@theme` block — colours, fonts, borders. No `tailwind.config` file is used (Tailwind v4 CSS-first config).
+`syncRepos()` in `lib/services/github.ts`:
 
----
+1. Gets a fresh GitHub token through Better Auth's `getAccessToken`, which refreshes expired GitHub App tokens.
+2. Pages through `GET /user/repos` (100 per page, up to 20 pages).
+3. Upserts projects by `(user_id, github_repo_id)`. Existing projects **keep their slug** even if the repo is renamed. New repos get `name`, then `owner-name`, then `owner-name-2`.
+4. Flags repos it no longer sees as `missing` instead of deleting them.
 
-## Content Creation
+It runs from **Sync Now** in Settings and in the background (`after()`) on any page load when the last sync is older than 6 hours.
 
-Content is located in the `content/` root directory (one level above the Next.js app).
+## Capture Syntax
 
-### "Smart Content" Workflow
+`parseCapture()` in `lib/capture.ts`:
 
-Drop Markdown files into any collection folder. Metadata is auto-inferred:
+| Input | Result |
+|-------|--------|
+| `/arcile fix the path bar` | Project `arcile`, body `fix the path bar` |
+| `fix the path bar` | The thread it was typed in (Inbox on `/inbox`) |
+| `/inbox some thought` | Inbox, from any thread |
+| `/usr/bin is odd` | No slug (the token must be followed by whitespace or the end) |
+| `/unknown idea` | Rejected with "No project called /unknown" |
 
-**Example:** File `content/python/fast-api-guide.md`
-- **URL:** `/python/fast-api-guide`
-- **Title:** "Fast Api Guide" (from slug)
-- **Date:** File creation date
-- **Difficulty:** Inferred from content keywords (Beginner/Intermediate/Advanced)
-- **Reading Time:** Calculated from word count
+Slugs are lowercase `[a-z0-9._-]`. `inbox`, `settings`, `api` and `new` are reserved.
 
-### Overriding Metadata (Frontmatter)
+## REST API
 
-Use YAML frontmatter for specific control:
+All routes take `Authorization: Bearer <token>` and return JSON. Errors are `{ "error": { "code", "message" } }`.
 
-```markdown
----
-title: "The Ultimate FastAPI Guide"
-date: "2024-01-01"
-excerpt: "A custom summary for the card view."
-difficulty: "Advanced"
----
-```
+| Method | Path | Body / Query |
+|--------|------|--------------|
+| GET | `/api/v1/projects` | Returns `inbox.openCount` and `projects[]` |
+| POST | `/api/v1/projects` | `{ "name", "description"? }` |
+| GET | `/api/v1/ideas` | `project` (slug or `inbox`, omit for all), `status` (`open` default, `done`, `dropped`, `all`), `q`, `limit` (max 500), `before` (ISO) |
+| POST | `/api/v1/ideas` | `{ "text": "/slug idea" }` or `{ "project": "slug", "body": "idea" }` |
+| GET | `/api/v1/ideas/:id` | |
+| PATCH | `/api/v1/ideas/:id` | `{ "status"?, "project"?, "body"? }` |
+| DELETE | `/api/v1/ideas/:id` | 204 |
 
-### Adding a New Collection
+## MCP Server
 
-Create a new folder inside `content/`. It becomes a collection automatically — no config changes needed.
+`/api/mcp` speaks Streamable HTTP (stateless) through `mcp-handler`, wrapped in `withMcpAuth` with `required: true`. The token's user id travels in `authInfo.extra.userId`, and each tool reads it from `ctx.http.authInfo`.
 
----
+| Tool | Input |
+|------|-------|
+| `list_projects` | `only_with_ideas?` |
+| `get_ideas` | `project?`, `status?` (default `open`), `limit?` |
+| `search_ideas` | `query`, `project?`, `status?` (default `all`), `limit?` |
+| `add_idea` | `body`, `project?` (omit for Inbox) |
+| `update_idea` | `id`, `status?`, `project?`, `body?` |
 
-## Key Components
+`AppError` messages come back as tool errors (`isError: true`), so an agent sees "No project called /x" rather than a protocol failure.
 
-### Content Library (`lib/content.ts`)
+## Rules the Code Follows
 
-Core data layer that reads markdown files from the filesystem.
+- **Every query is scoped by the signed-in user's id.** Server actions take ids or slugs from the client but always pair them with `requireUser().id`. Project slugs from clients are resolved through `resolveProjectId()`, never trusted as ids.
+- **Services throw `AppError` for anything the user should read.** Other errors are logged and shown as a generic message.
+- **No env access at import time.** `db()` and `auth()` are lazy, and `currentUser()` reads `headers()` before touching auth so pages stay dynamic during build.
+- **`lib/capture.ts` stays pure.** No imports, so tests run it directly with Node.
+- **Local times render only after hydration** (`RelativeTime` uses `useSyncExternalStore`), so the server's timezone never causes a hydration mismatch.
 
-| Function | Description |
-|----------|-------------|
-| `getCollections()` | Returns all subdirectory names in `content/` |
-| `getAllNotes()` | Returns all notes across all collections |
-| `getNotes(collection)` | Returns all notes in a specific collection |
-| `getNote(collection, slug)` | Returns a single note by collection and slug |
-| `inferTitle(slug)` | Converts slug to title case |
-| `inferDifficulty(content, title)` | Keyword-based difficulty detection |
-| `estimateReadingTime(content)` | Word count ÷ 200 wpm |
+## Testing
 
-### MDX Components
+From `recontext/`:
 
-Components available inside markdown content:
-
-| Component | Usage |
-|-----------|-------|
-| `<Callout type="note/warning/danger/success/tip">` | Alert boxes with coloured left border |
-| `<CodeTabs labels={["npm", "yarn"]}>` | Tabbed code block groups |
-| Code blocks (automatic) | Mac-style window header + copy button + Tokyo Night syntax theme |
-
-### UI Components
-
-| Component | Description |
-|-----------|-------------|
-| `Badge` | Pill-shaped labels (`default`, `outline`, `secondary`, `accent`, `glass`) |
-| `Button` | Action buttons (`default`, `outline`, `ghost`, `glass`) |
-| `Card` | Hover-animated card with gradient effect |
-| `Navbar` | Sticky top navigation with search mockup |
-
----
+| Command | Checks |
+|---------|--------|
+| `npm test` | `tests/*.test.ts` with `node --test` |
+| `npm run typecheck` | `tsc --noEmit` |
+| `npm run lint` | ESLint with Next and React Compiler rules |
+| `npm run build` | Production build |
 
 ## Troubleshooting
 
-### Common Issues
-
-| Issue | Solution |
-|-------|----------|
-| **Content not showing** | Ensure markdown files are in `content/<collection>/` (not inside `recontext/`) |
-| **MDX compilation error** | Check for unclosed JSX tags or invalid frontmatter YAML |
-| **Styles not applying** | Run `npm run dev` — Tailwind v4 needs the dev server for JIT compilation |
-| **`{% raw %}` tags in content** | Run `node scripts/clean_content.js` to strip legacy Jekyll tags |
-
-### Key Commands
-
-```bash
-npm run dev    # Start development server (http://localhost:3000)
-npm run build  # Production build (verifies types + MDX compilation)
-npm run lint   # Check coding standards
-```
-
----
-
-## Contributing
-
-### Code Style
-
-- TypeScript strict mode — all code must pass `tsc --noEmit`
-- Components use named exports, not default exports
-- Tailwind classes preferred over custom CSS
-- File naming: PascalCase for components, camelCase for utilities
-
-### Pull Request Process
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/feature-name`)
-3. Make your changes
-4. Run `npm run build` to verify
-5. Commit with clear messages
-6. Push and create a Pull Request
-
-### Project Standards
-
-- No unused imports or dead code
-- All components must be typed (no implicit `any`)
-- Content changes go in `content/`, code changes go in `recontext/`
-
----
-
-<p align="center">
-  <a href="README.md">← Back to README</a>
-</p>
+| Symptom | Fix |
+|---------|-----|
+| Sign-in returns to `/?error=signin` | Add your login to `ALLOWED_GITHUB_USERS`, and check the callback URL matches `BETTER_AUTH_URL`. |
+| "email not found" during sign-in | Give the GitHub App the **Email addresses: read-only** account permission. |
+| Private repos missing | Install the GitHub App on your account with all repositories, then **Sync Now**. |
+| "GitHub access expired" | Sign out and sign in again to get a new refresh token. |
+| `Missing environment variable` at runtime | Set it in `.env.local` or the Vercel project. |
+| MCP client gets 401 | Send the token as `Authorization: Bearer rct_...`, and check it isn't revoked. |
