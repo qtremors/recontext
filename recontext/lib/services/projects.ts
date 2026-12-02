@@ -1,11 +1,14 @@
-import { and, asc, count, eq, getTableColumns, isNull, sql } from "drizzle-orm";
+import { and, asc, count, eq, getTableColumns, inArray, isNull, sql } from "drizzle-orm";
 import { INBOX_SLUG, RESERVED_SLUGS, slugify } from "@/lib/capture";
 import { db } from "@/lib/db";
 import { ideas, projects, type Project } from "@/lib/db/schema";
 import { AppError } from "@/lib/errors";
 
 export type ProjectSummary = Project & {
+  /** Open plus in progress. */
+  activeCount: number;
   openCount: number;
+  inProgressCount: number;
   ideaCount: number;
   lastIdeaAt: Date | null;
 };
@@ -15,7 +18,9 @@ export async function listProjects(userId: string): Promise<ProjectSummary[]> {
   const rows = await db()
     .select({
       ...getTableColumns(projects),
+      activeCount: sql<number>`count(${ideas.id}) filter (where ${ideas.status} in ('open', 'in_progress'))`.mapWith(Number),
       openCount: sql<number>`count(${ideas.id}) filter (where ${ideas.status} = 'open')`.mapWith(Number),
+      inProgressCount: sql<number>`count(${ideas.id}) filter (where ${ideas.status} = 'in_progress')`.mapWith(Number),
       ideaCount: sql<number>`count(${ideas.id})`.mapWith(Number),
       lastIdeaAt: sql<string | null>`max(${ideas.createdAt})`,
     })
@@ -30,11 +35,12 @@ export async function listProjects(userId: string): Promise<ProjectSummary[]> {
     .sort((a, b) => (b.lastIdeaAt?.getTime() ?? 0) - (a.lastIdeaAt?.getTime() ?? 0));
 }
 
-export async function inboxOpenCount(userId: string): Promise<number> {
+/** Open plus in-progress ideas in the Inbox. */
+export async function inboxActiveCount(userId: string): Promise<number> {
   const [row] = await db()
     .select({ value: count() })
     .from(ideas)
-    .where(and(eq(ideas.userId, userId), isNull(ideas.projectId), eq(ideas.status, "open")));
+    .where(and(eq(ideas.userId, userId), isNull(ideas.projectId), inArray(ideas.status, ["open", "in_progress"])));
   return row?.value ?? 0;
 }
 

@@ -3,8 +3,9 @@ import { createMcpHandler, withMcpAuth } from "mcp-handler";
 import { z } from "zod";
 import { bearerToken } from "@/lib/api";
 import { AppError } from "@/lib/errors";
-import { addIdea, listIdeas, parseStatusFilter, updateIdea, type IdeaView } from "@/lib/services/ideas";
-import { inboxOpenCount, listProjects, resolveProjectId } from "@/lib/services/projects";
+import { addIdea, deleteIdea, getIdea, listIdeas, parseStatusFilter, updateIdea, type IdeaView } from "@/lib/services/ideas";
+import { inboxActiveCount, listProjects, resolveProjectId } from "@/lib/services/projects";
+import { IDEA_STATUSES, STATUS_FILTERS } from "@/lib/status";
 import { projectJson } from "@/lib/serialize";
 import { verifyToken } from "@/lib/services/tokens";
 import { version } from "@/package.json";
@@ -36,10 +37,14 @@ function compactIdea(idea: IdeaView) {
     status: idea.status,
     body: idea.body,
     createdAt: idea.createdAt,
+    updatedAt: idea.updatedAt,
   };
 }
 
-const statusSchema = z.enum(["open", "done", "dropped"]);
+const statusSchema = z
+  .enum(IDEA_STATUSES)
+  .describe("open (to do), in_progress (being worked on), done, or dropped (no longer applies).");
+const filterSchema = z.enum(STATUS_FILTERS);
 
 function registerTools(server: McpServer) {
   server.registerTool(
@@ -47,17 +52,17 @@ function registerTools(server: McpServer) {
     {
       title: "List Projects",
       description:
-        "List the user's projects (mostly GitHub repos) with open idea counts. Use the slug with the other tools. 'inbox' holds ideas with no project.",
+        "List the user's projects (mostly GitHub repos) with idea counts: activeCount is open plus in_progress. Use the slug with the other tools. 'inbox' holds ideas with no project.",
       inputSchema: z.object({
-        only_with_ideas: z.boolean().optional().describe("Only projects that have at least one open idea."),
+        only_with_ideas: z.boolean().optional().describe("Only projects with at least one open or in-progress idea."),
       }),
       annotations: { readOnlyHint: true },
     },
     async ({ only_with_ideas }, ctx) =>
       run(ctx.http?.authInfo, async (userId) => {
-        const [projects, inboxOpen] = await Promise.all([listProjects(userId), inboxOpenCount(userId)]);
-        const visible = only_with_ideas ? projects.filter((p) => p.openCount > 0) : projects;
-        return { inbox: { openCount: inboxOpen }, projects: visible.map(projectJson) };
+        const [projects, inboxActive] = await Promise.all([listProjects(userId), inboxActiveCount(userId)]);
+        const visible = only_with_ideas ? projects.filter((p) => p.activeCount > 0) : projects;
+        return { inbox: { activeCount: inboxActive }, projects: visible.map(projectJson) };
       }),
   );
 
@@ -66,10 +71,10 @@ function registerTools(server: McpServer) {
     {
       title: "Get Ideas",
       description:
-        "Get captured ideas for a project, newest first. Defaults to open ideas. Pass project 'inbox' for unfiled ideas; omit it for every project.",
+        "Get captured ideas for a project, newest first. Defaults to active ideas (open and in_progress). Pass project 'inbox' for unfiled ideas; omit it for every project.",
       inputSchema: z.object({
         project: z.string().optional().describe("Project slug, or 'inbox'."),
-        status: z.enum(["open", "done", "dropped", "all"]).optional().describe("Defaults to 'open'."),
+        status: filterSchema.optional().describe("active (default) is open plus in_progress; or one status, or all."),
         limit: z.number().int().min(1).max(500).optional(),
       }),
       annotations: { readOnlyHint: true },
@@ -90,7 +95,7 @@ function registerTools(server: McpServer) {
       inputSchema: z.object({
         query: z.string().min(1),
         project: z.string().optional().describe("Limit to one project slug, or 'inbox'."),
-        status: z.enum(["open", "done", "dropped", "all"]).optional().describe("Defaults to 'all'."),
+        status: filterSchema.optional().describe("Defaults to 'all'."),
         limit: z.number().int().min(1).max(200).optional(),
       }),
       annotations: { readOnlyHint: true },
@@ -127,7 +132,7 @@ function registerTools(server: McpServer) {
     {
       title: "Update Idea",
       description:
-        "Change an idea's status, project or text. Mark ideas 'done' once you have acted on them, or 'dropped' when they no longer apply.",
+        "Change an idea's status, project or text. Set 'in_progress' when you start on an idea, 'done' once you have acted on it, 'dropped' when it no longer applies, or 'open' to put it back.",
       inputSchema: z.object({
         id: z.string().min(1),
         status: statusSchema.optional(),
@@ -140,6 +145,24 @@ function registerTools(server: McpServer) {
       run(ctx.http?.authInfo, async (userId) => ({
         idea: compactIdea(await updateIdea(userId, id, { status, projectSlug: project, body })),
       })),
+  );
+
+  server.registerTool(
+    "delete_idea",
+    {
+      title: "Delete Idea",
+      description:
+        "Permanently delete an idea. Only when the user asks for deletion; to close an idea, use update_idea with status 'done' or 'dropped' instead.",
+      inputSchema: z.object({ id: z.string().min(1) }),
+      annotations: { destructiveHint: true, idempotentHint: false },
+    },
+    async ({ id }, ctx) =>
+      run(ctx.http?.authInfo, async (userId) => {
+        // Read first so the reply says what was deleted.
+        const idea = await getIdea(userId, id);
+        await deleteIdea(userId, id);
+        return { deleted: compactIdea(idea) };
+      }),
   );
 }
 

@@ -2,7 +2,7 @@
 
 How ReConText is built, how to set it up, and the rules the code follows.
 
-**Version:** 0.0.4 | **Last Updated:** 2026-12-02
+**Version:** 0.0.5 | **Last Updated:** 2026-12-02
 
 ---
 
@@ -95,6 +95,8 @@ recontext/
   app/
     (app)/layout.tsx        Signed-in shell (sidebar, drawer, Ctrl K palette, background repo sync)
     (app)/inbox, p/[slug]   Threads (Inbox and one per project)
+    (app)/board             Kanban across every project
+    (app)/projects          Projects screen for phones and tablets
     (app)/search, settings, share
     (app)/*/loading.tsx     Page-shaped placeholders (components/Skeletons.tsx), one per route
     (app)/template, error   Fade between screens; retry screen
@@ -105,8 +107,12 @@ recontext/
     api/mcp                 MCP endpoint
   components/
     ui.tsx                  Shared pieces: Button, IconButton, Sheet, ConfirmDialog, Segmented, EmptyState, IconBadge
-    Shell.tsx, TopBar.tsx   App frame and screen headers
-    Thread.tsx, Feed.tsx    Thread screen; optimistic list, undo lines, action sheet
+    Shell.tsx               Adaptive navigation: bottom bar, rail, project pane
+    ProjectList.tsx         Filterable project list (pane and Projects screen)
+    TopBar.tsx              Screen headers with back arrow and large title
+    Thread.tsx, Feed.tsx    Thread screen (list or board); optimistic list with undo lines
+    Board.tsx               Kanban columns, drag and drop, quick actions, add field
+    ideaKit.tsx             Shared list state, idea text and the idea action sheet
     Composer.tsx            Input with / completion and destination picker
   lib/
     capture.ts              Pure parsing: /slug, slugs, completion ranking, linkify (no imports)
@@ -124,7 +130,7 @@ recontext/
 |-------|-------|
 | `user`, `session`, `account`, `verification` | Better Auth tables. `user` adds `github_login` and `repos_synced_at`. |
 | `projects` | One per repo (`github_repo_id` set) or manual project (null). Unique `(user_id, slug)` and `(user_id, github_repo_id)`. |
-| `ideas` | `project_id` null means Inbox. `status` is `open`, `done` or `dropped`; `closed_at` is set when it leaves `open`. `search` is a generated `tsvector` with a GIN index. |
+| `ideas` | `project_id` null means Inbox. `status` is `open`, `in_progress`, `done` or `dropped` (see `lib/status.ts`); `closed_at` is set for `done` and `dropped`. "Active" means open plus in progress. `search` is a generated `tsvector` with a GIN index. |
 | `api_tokens` | SHA-256 of each token plus a display prefix. Plain tokens are shown once and never stored. |
 
 Deleting a project sets its ideas' `project_id` to null, moving them to the Inbox.
@@ -168,9 +174,9 @@ All routes take `Authorization: Bearer <token>` and return JSON. Errors are `{ "
 
 | Method | Path | Body / Query |
 |--------|------|--------------|
-| GET | `/api/v1/projects` | Returns `inbox.openCount` and `projects[]` |
+| GET | `/api/v1/projects` | Returns `inbox.activeCount` and `projects[]` with `activeCount`, `openCount`, `inProgressCount` |
 | POST | `/api/v1/projects` | `{ "name", "description"? }` |
-| GET | `/api/v1/ideas` | `project` (slug or `inbox`, omit for all), `status` (`open` default, `done`, `dropped`, `all`), `q`, `limit` (max 500), `before` (ISO) |
+| GET | `/api/v1/ideas` | `project` (slug or `inbox`, omit for all), `status` (`active` default, `open`, `in_progress`, `done`, `dropped`, `all`), `q`, `limit` (max 500), `before` (ISO) |
 | POST | `/api/v1/ideas` | `{ "text": "/slug idea" }` or `{ "project": "slug", "body": "idea" }` |
 | GET | `/api/v1/ideas/:id` | |
 | PATCH | `/api/v1/ideas/:id` | `{ "status"?, "project"?, "body"? }` |
@@ -183,10 +189,11 @@ All routes take `Authorization: Bearer <token>` and return JSON. Errors are `{ "
 | Tool | Input |
 |------|-------|
 | `list_projects` | `only_with_ideas?` |
-| `get_ideas` | `project?`, `status?` (default `open`), `limit?` |
+| `get_ideas` | `project?`, `status?` (default `active`), `limit?` |
 | `search_ideas` | `query`, `project?`, `status?` (default `all`), `limit?` |
 | `add_idea` | `body`, `project?` (omit for Inbox) |
-| `update_idea` | `id`, `status?`, `project?`, `body?` |
+| `update_idea` | `id`, `status?` (`open`, `in_progress`, `done`, `dropped`), `project?`, `body?` |
+| `delete_idea` | `id`. Marked destructive; the description tells agents to close ideas instead unless asked to delete. |
 
 `AppError` messages come back as tool errors (`isError: true`), so an agent sees "No project called /x" rather than a protocol failure.
 
@@ -196,13 +203,15 @@ All routes take `Authorization: Bearer <token>` and return JSON. Errors are `{ "
 - **Font:** Roboto Flex through `next/font`, downloaded at build time and served from the app.
 - **Shapes:** pill buttons that tighten with a spring when pressed (`.press`), 16px fields (16px text on phones so iOS doesn't zoom), 24px connected groups with 2px gaps (`.group-connected`), 28px sheets.
 - **Motion:** two damped springs sampled into CSS `linear()` (`--spring`, `--spring-fast`). `prefers-reduced-motion` turns animation off.
-- **Layout:** below 768px a drawer opens from the menu button and is `inert` while closed; from 768px the sidebar stays. Content is capped at `max-w-4xl`. Safe-area insets pad the top bar, drawer and composer.
+- **Navigation (M3 adaptive):** below 768px a bottom navigation bar (Inbox, Projects, Board, Search, Settings); from 768px a navigation rail; from 1024px the rail plus the project list pane. Project threads and the share form are detail screens: on phones they hide the bar and show a back arrow to Projects. The bar also hides while any field has focus (`.hide-when-typing`), so the keyboard and composer get the room. Content is capped at `max-w-4xl`; safe-area insets pad the bars, rail and composer.
 - **Sheets:** `Sheet` wraps `<dialog>`: a bottom sheet on phones, a dialog on wider screens. Menus, pickers, edits and confirmations all use it; there are no toasts.
 - **Optimistic feed:** `Feed` applies every change with `useOptimistic`. New ideas get a client UUID, so the optimistic bubble and the saved row are the same element. An idea that leaves the current filter becomes an Undo line for 8 seconds. Touch screens open actions with a tap; pointer screens get a hover toolbar and right-click.
 - **Loading:** each route has its own placeholder with the real top bar. Spinners are `LoadingIndicator`: one 60-point polygon morphing through expressive outlines with the Web Animations API while it turns; still under Reduce Motion.
 - **Top bars:** `TopBar large` shows a big title that folds into the bar once it slides under it (IntersectionObserver). Thread titles open the project switcher.
 - **Touch:** bubbles swipe sideways to toggle done (pointer events, `touch-action: pan-y`, transforms set directly), tighten while pressed (`.press-touch`), and `lib/haptics.ts` vibrates on send, done, undo and delete unless Reduce Motion is on.
 - **Paging:** threads show the latest 200 and page back 100 at a time with `olderIdeasAction`, restoring the scroll position.
+- **Board:** `?view=board` on a thread, or `/board` for everything. Columns are Open, In Progress and Done, with Dropped behind a switch. On phones and tablets a connected column switcher follows the swipe position, and columns snap one at a time. Cards drag between columns (HTML drag and drop), and each card has a quick action (Start, Mark Done or Reopen) plus the shared action sheet, so touch and keyboard work without dragging. The board loads every active idea and the latest 60 done and dropped ones (`boardIdeas`).
+- **Statuses:** `lib/status.ts` holds the statuses, filters and labels with no imports, so the schema, services, MCP tools and client components share one definition.
 - **Share target:** Android's share sheet opens `/share` with the text filled in. Nothing saves until you press Save, so a crafted link can't add ideas.
 - **Logo:** `public/recontext.svg` (500×500) and the tighter `app/icon.svg` favicon are hand-built vectors; `icon-512.png` and `apple-icon.png` are renders of them.
 

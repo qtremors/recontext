@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { OLDER_PAGE_SIZE } from "@/lib/capture";
+import { STATUS_ERROR } from "@/lib/status";
 import { AppError, errorMessage } from "@/lib/errors";
 import { requireUser } from "@/lib/session";
 import { syncRepos, syncReposIfStale, type SyncResult } from "@/lib/services/github";
@@ -55,7 +56,7 @@ export async function olderIdeasAction(threadSlug: string | null, status: string
 
 export async function setStatusAction(id: string, status: string): Promise<ActionResult<IdeaView>> {
   return attempt((userId) => {
-    if (!isStatus(status)) throw new AppError("bad_request", "Status must be open, done or dropped.");
+    if (!isStatus(status)) throw new AppError("bad_request", STATUS_ERROR);
     return updateIdea(userId, id, { status });
   });
 }

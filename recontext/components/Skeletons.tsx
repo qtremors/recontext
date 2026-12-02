@@ -140,3 +140,51 @@ export function ShareSkeleton() {
     </Busy>
   );
 }
+
+/** Board: columns with a few cards each, the Open column with its add field. */
+export function BoardSkeleton() {
+  const cards = [3, 2, 2];
+  return (
+    <Busy label="Loading board">
+      <TopBar title="Board" subtitle={<Bone className="mt-1.5 h-3.5 w-56 rounded-full" />} />
+      <div className="flex shrink-0 justify-end px-4 pb-2 sm:px-6">
+        <Bone className="h-8 w-40 rounded-full" />
+      </div>
+      <div className="flex min-h-0 flex-1 gap-3 overflow-hidden px-3 pb-4 sm:px-6">
+        {cards.map((count, column) => (
+          <div key={column} className="flex w-[86vw] max-w-sm shrink-0 flex-col gap-2 rounded-[28px] bg-row p-3 sm:w-80 lg:w-auto lg:max-w-none lg:flex-1">
+            <Bone className="mx-2 mt-1 mb-1 h-5 w-28 rounded-full" />
+            {column === 0 && <Bone className="h-12 rounded-[20px]" />}
+            {Array.from({ length: count }, (_, i) => (
+              <Bone key={i} className={cn("rounded-[20px]", i % 2 ? "h-20" : "h-28")} />
+            ))}
+          </div>
+        ))}
+      </div>
+    </Busy>
+  );
+}
+
+/** Projects screen: filter field and connected rows. */
+export function ProjectsSkeleton() {
+  return (
+    <Busy label="Loading projects">
+      <TopBar title="Projects" subtitle={<Bone className="mt-1.5 h-3.5 w-44 rounded-full" />} />
+      <div className="mx-auto w-full max-w-2xl px-4 sm:px-6">
+        <Bone className="h-12 rounded-full" />
+        <Bone className="mt-6 mb-3 ml-4 h-4 w-24 rounded-full" />
+        <div className="group-connected">
+          {Array.from({ length: 6 }, (_, i) => (
+            <div key={i} className="flex min-h-[68px] items-center gap-3 px-5 py-3">
+              <div className="flex-1 space-y-2">
+                <Bone className="h-4 w-1/3 rounded-full" />
+                <Bone className="h-3 w-1/2 rounded-full" />
+              </div>
+              <Bone className="size-5 rounded-full" />
+            </div>
+          ))}
+        </div>
+      </div>
+    </Busy>
+  );
+}

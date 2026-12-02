@@ -154,6 +154,11 @@ select {
   }
 }
 
+/* Bottom navigation hides while a field has focus (phone keyboards). */
+body:has(:is(textarea, input):focus) .hide-when-typing {
+  display: none;
+}
+
 /* Connected groups: 2px gaps, 6px inner corners, 24px outer corners. */
 .group-connected {
   display: grid;

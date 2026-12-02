@@ -29,13 +29,14 @@
 | 💬 **Chat Capture** | Type `/arcile fix the path bar` and it lands in that project. No prefix goes to the current thread or the Inbox. |
 | ⌨️ **Slash Completion** | `/` lists your projects with fuzzy matching. Arrows, Enter or Tab to pick. |
 | 🐙 **GitHub Repos As Projects** | Sign in with GitHub. Repos sync on first visit and every 6 hours after. |
-| ✅ **Open, Done, Dropped** | Mark ideas off instead of deleting them. Reopen, edit, move or copy any idea. |
-| 🤖 **MCP Server** | Agents list projects, read, search, add and close ideas at `/api/mcp`. |
+| 🗂️ **Kanban Board** | Open, In Progress, Done and Dropped columns per project or across all of them. Drag cards or use quick actions. |
+| ✅ **Track, Don't Delete** | Start, finish or drop ideas instead of deleting them. Reopen, edit, move or copy any idea. |
+| 🤖 **MCP Server** | Agents list projects, read, search, add, start, close and delete ideas at `/api/mcp`. |
 | 🔌 **REST API** | The same operations over `/api/v1` for scripts and the Android app. |
 | 🔍 **Search** | Full-text and substring search across every project. |
 | ↩️ **Instant With Undo** | Ideas and actions show at once; anything that leaves the view can be undone in place. Swipe an idea to mark it done. |
 | 🧭 **Jump Anywhere** | `Ctrl K` switches projects; `/` anywhere starts an idea. |
-| 📱 **Installable** | Pure black theme for any screen size, installs like an app, and adds **Share to ReConText** on Android. |
+| 📱 **Phone First** | Bottom navigation on phones, a rail on tablets, a project pane on large screens. Installs like an app and adds **Share to ReConText** on Android. |
 
 ---
 
@@ -70,7 +71,8 @@ claude mcp add --transport http --scope user recontext https://<your-app>/api/mc
 | `get_ideas` | Ideas for a project, the Inbox, or everything |
 | `search_ideas` | Text search across ideas |
 | `add_idea` | Save an idea to a project or the Inbox |
-| `update_idea` | Mark done or dropped, move, or edit |
+| `update_idea` | Start, finish, drop or reopen; move; edit |
+| `delete_idea` | Delete for good, only when asked |
 
 ---
 
@@ -96,8 +98,6 @@ recontext/
 │   ├── lib/              # Auth, database, capture parsing, services
 │   ├── drizzle/          # SQL migrations
 │   └── tests/            # Node test runner tests
-├── content/              # Old cheat sheets, kept for reference
-├── Templates/            # Documentation templates
 ├── DEVELOPMENT.md
 ├── CHANGELOG.md
 ├── TASKS.md

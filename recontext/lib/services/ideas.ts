@@ -1,8 +1,9 @@
-import { and, desc, eq, ilike, isNull, lt, or, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, ilike, inArray, isNull, lt, or, sql, type SQL } from "drizzle-orm";
 import { MAX_IDEA_LENGTH, parseCapture } from "@/lib/capture";
 import { db } from "@/lib/db";
-import { ideas, IDEA_STATUSES, projects, type IdeaSource, type IdeaStatus } from "@/lib/db/schema";
+import { ideas, projects, type IdeaSource } from "@/lib/db/schema";
 import { AppError } from "@/lib/errors";
+import { isClosed, isStatus, STATUS_ERROR, statusesFor, type IdeaStatus, type StatusFilter } from "@/lib/status";
 import { resolveProject, resolveProjectId } from "@/lib/services/projects";
 import type { Project } from "@/lib/db/schema";
 
@@ -17,7 +18,7 @@ export type IdeaView = {
   project: { slug: string; name: string } | null;
 };
 
-export type StatusFilter = IdeaStatus | "all";
+export { isStatus, parseStatusFilter, type IdeaStatus, type StatusFilter } from "@/lib/status";
 
 export type IdeaQuery = {
   /** A project id, null for the Inbox, or "any" for every project. */
@@ -33,15 +34,6 @@ export type IdeaQuery = {
 const DEFAULT_LIMIT = 200;
 const MAX_QUERY_LENGTH = 200;
 const MAX_LIMIT = 500;
-
-export function isStatus(value: unknown): value is IdeaStatus {
-  return typeof value === "string" && (IDEA_STATUSES as readonly string[]).includes(value);
-}
-
-export function parseStatusFilter(value: unknown, fallback: StatusFilter = "open"): StatusFilter {
-  if (value === "all") return "all";
-  return isStatus(value) ? value : fallback;
-}
 
 function toView(row: {
   id: string;
@@ -86,8 +78,8 @@ export async function listIdeas(userId: string, options: IdeaQuery): Promise<Ide
   if (options.projectId === null) filters.push(isNull(ideas.projectId));
   else if (options.projectId !== "any") filters.push(eq(ideas.projectId, options.projectId));
 
-  const status = options.status ?? "open";
-  if (status !== "all") filters.push(eq(ideas.status, status));
+  const status = options.status ?? "active";
+  if (status !== "all") filters.push(inArray(ideas.status, [...statusesFor(status)]));
   if (options.before) filters.push(lt(ideas.createdAt, options.before));
 
   const query = options.query?.trim().slice(0, MAX_QUERY_LENGTH);
@@ -185,9 +177,9 @@ export async function updateIdea(userId: string, id: string, patch: IdeaPatch): 
   const set: Partial<typeof ideas.$inferInsert> = { updatedAt: now };
 
   if (patch.status !== undefined) {
-    if (!isStatus(patch.status)) throw new AppError("bad_request", "Status must be open, done or dropped.");
+    if (!isStatus(patch.status)) throw new AppError("bad_request", STATUS_ERROR);
     set.status = patch.status;
-    set.closedAt = patch.status === "open" ? null : now;
+    set.closedAt = isClosed(patch.status) ? now : null;
   }
   if (patch.projectSlug !== undefined) set.projectId = await resolveProjectId(userId, patch.projectSlug);
   if (patch.body !== undefined) set.body = cleanBody(patch.body);
@@ -211,14 +203,35 @@ export async function deleteIdea(userId: string, id: string): Promise<void> {
 
 export type StatusCounts = Record<IdeaStatus, number>;
 
-/** Idea counts per status for one project, or the Inbox when projectId is null. */
-export async function statusCounts(userId: string, projectId: string | null): Promise<StatusCounts> {
+function scope(projectId: string | null | "any"): SQL | undefined {
+  if (projectId === "any") return undefined;
+  return projectId === null ? isNull(ideas.projectId) : eq(ideas.projectId, projectId);
+}
+
+/** Idea counts per status for one project, the Inbox (null), or everything ("any"). */
+export async function statusCounts(userId: string, projectId: string | null | "any"): Promise<StatusCounts> {
   const rows = await db()
     .select({ status: ideas.status, value: sql<number>`count(*)`.mapWith(Number) })
     .from(ideas)
-    .where(and(eq(ideas.userId, userId), projectId === null ? isNull(ideas.projectId) : eq(ideas.projectId, projectId)))
+    .where(and(eq(ideas.userId, userId), scope(projectId)))
     .groupBy(ideas.status);
-  const counts: StatusCounts = { open: 0, done: 0, dropped: 0 };
+  const counts: StatusCounts = { open: 0, in_progress: 0, done: 0, dropped: 0 };
   for (const row of rows) counts[row.status] = row.value;
   return counts;
+}
+
+const BOARD_ACTIVE_LIMIT = 400;
+const BOARD_CLOSED_LIMIT = 60;
+
+/**
+ * Ideas for a kanban board: every active idea, plus only the latest done and dropped ones,
+ * so finished columns stay short however long the project runs.
+ */
+export async function boardIdeas(userId: string, projectId: string | null | "any"): Promise<IdeaView[]> {
+  const [active, done, dropped] = await Promise.all([
+    listIdeas(userId, { projectId, status: "active", limit: BOARD_ACTIVE_LIMIT }),
+    listIdeas(userId, { projectId, status: "done", limit: BOARD_CLOSED_LIMIT }),
+    listIdeas(userId, { projectId, status: "dropped", limit: BOARD_CLOSED_LIMIT }),
+  ]);
+  return [...active, ...done, ...dropped];
 }

@@ -1,9 +1,9 @@
 "use client";
 
-import { CornerDownLeft, Hash, Inbox, Search, Settings } from "lucide-react";
+import { CornerDownLeft, Hash, Inbox, Search, Settings, SquareKanban } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import type { NavProject } from "@/components/Shell";
+import type { NavProject } from "@/components/shellContext";
 import { Sheet } from "@/components/ui";
 import { rankSlugs } from "@/lib/capture";
 import { cn } from "@/lib/cn";
@@ -12,6 +12,7 @@ type Entry = { key: string; label: string; detail?: string; href: string; icon: 
 
 const STATIC: Entry[] = [
   { key: "inbox", label: "Inbox", href: "/inbox", icon: <Inbox className="size-5" /> },
+  { key: "board", label: "Board", href: "/board", icon: <SquareKanban className="size-5" /> },
   { key: "search", label: "Search Ideas", href: "/search", icon: <Search className="size-5" /> },
   { key: "settings", label: "Settings", href: "/settings", icon: <Settings className="size-5" /> },
 ];
@@ -21,22 +22,22 @@ export function CommandPalette({
   open,
   onClose,
   projects,
-  inboxOpen,
+  inboxActive,
 }: {
   open: boolean;
   onClose: () => void;
   projects: NavProject[];
-  inboxOpen: number;
+  inboxActive: number;
 }) {
   return (
     <Sheet open={open} onClose={onClose} label="Jump to a project" width="md" placement="top">
       {/* Remounted on every open, so the query and highlight start fresh. */}
-      {open && <PaletteBody onClose={onClose} projects={projects} inboxOpen={inboxOpen} />}
+      {open && <PaletteBody onClose={onClose} projects={projects} inboxActive={inboxActive} />}
     </Sheet>
   );
 }
 
-function PaletteBody({ onClose, projects, inboxOpen }: { onClose: () => void; projects: NavProject[]; inboxOpen: number }) {
+function PaletteBody({ onClose, projects, inboxActive }: { onClose: () => void; projects: NavProject[]; inboxActive: number }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [highlight, setHighlight] = useState(0);
@@ -44,7 +45,7 @@ function PaletteBody({ onClose, projects, inboxOpen }: { onClose: () => void; pr
   const entries = useMemo(() => {
     const q = query.trim().replace(/^\//, "").toLowerCase();
     const pages = STATIC.filter((entry) => !q || entry.label.toLowerCase().includes(q)).map((entry) =>
-      entry.key === "inbox" && inboxOpen > 0 ? { ...entry, detail: `${inboxOpen} open` } : entry,
+      entry.key === "inbox" && inboxActive > 0 ? { ...entry, detail: `${inboxActive} active` } : entry,
     );
     const ranked = rankSlugs(
       projects.filter((p) => !p.hidden || p.hasIdeas),
@@ -53,12 +54,12 @@ function PaletteBody({ onClose, projects, inboxOpen }: { onClose: () => void; pr
     ).map<Entry>((p) => ({
       key: p.id,
       label: `/${p.slug}`,
-      detail: p.openCount > 0 ? `${p.openCount} open` : undefined,
+      detail: p.activeCount > 0 ? `${p.activeCount} active` : undefined,
       href: `/p/${p.slug}`,
       icon: <Hash className="size-5" />,
     }));
     return [...pages, ...ranked];
-  }, [projects, query, inboxOpen]);
+  }, [projects, query, inboxActive]);
 
   const active = Math.min(highlight, Math.max(entries.length - 1, 0));
 

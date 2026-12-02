@@ -9,6 +9,7 @@ import {
   timestamp,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
+import { IDEA_STATUSES, type IdeaStatus } from "@/lib/status";
 
 // Better Auth tables. Field names match better-auth's core schema plus the
 // `githubLogin` and `reposSyncedAt` additional user fields declared in lib/auth.ts.
@@ -85,8 +86,7 @@ const tsvector = customType<{ data: string }>({
   },
 });
 
-export const IDEA_STATUSES = ["open", "done", "dropped"] as const;
-export type IdeaStatus = (typeof IDEA_STATUSES)[number];
+export { IDEA_STATUSES, type IdeaStatus };
 
 export const IDEA_SOURCES = ["web", "api", "mcp"] as const;
 export type IdeaSource = (typeof IDEA_SOURCES)[number];

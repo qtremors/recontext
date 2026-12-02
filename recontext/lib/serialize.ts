@@ -11,7 +11,9 @@ export function projectJson(project: ProjectSummary) {
     private: project.isPrivate,
     archived: project.archived,
     missing: project.missing,
+    activeCount: project.activeCount,
     openCount: project.openCount,
+    inProgressCount: project.inProgressCount,
     ideaCount: project.ideaCount,
     lastIdeaAt: project.lastIdeaAt?.toISOString() ?? null,
   };

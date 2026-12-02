@@ -5,7 +5,8 @@ import { addIdea, captureIdea, listIdeas, parseStatusFilter } from "@/lib/servic
 import { resolveProjectId } from "@/lib/services/projects";
 
 /**
- * GET /api/v1/ideas?project=slug|inbox&status=open|done|dropped|all&q=text&limit=100&before=ISO
+ * GET /api/v1/ideas?project=slug|inbox&status=active|open|in_progress|done|dropped|all&q=text&limit=100&before=ISO
+ * Status defaults to active (open plus in progress).
  * Without `project`, ideas from every project and the Inbox are returned.
  */
 export const GET = withApiAuth(async (request, userId) => {

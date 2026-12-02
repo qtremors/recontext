@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown } from "lucide-react";
-import { MenuButton, useShell } from "@/components/Shell";
+import { ArrowLeft, ChevronDown } from "lucide-react";
+import Link from "next/link";
+import { useShell } from "@/components/shellContext";
 import { cn } from "@/lib/cn";
 
 type TopBarProps = {
@@ -18,10 +19,12 @@ type TopBarProps = {
   large?: boolean;
   /** Makes the title a button that opens the project switcher. */
   titleOpensPalette?: boolean;
+  /** Back destination, shown below 1024px where the project pane is hidden. */
+  back?: string;
 };
 
 /** Screen top bar: menu button on phones, a title block, trailing actions, and an optional row under it. */
-export function TopBar({ title, subtitle, badges, actions, below, large = false, titleOpensPalette = false }: TopBarProps) {
+export function TopBar({ title, subtitle, badges, actions, below, large = false, titleOpensPalette = false, back }: TopBarProps) {
   const { openPalette } = useShell();
   const bigTitle = useRef<HTMLDivElement>(null);
   const [collapsed, setCollapsed] = useState(!large);
@@ -46,7 +49,16 @@ export function TopBar({ title, subtitle, badges, actions, below, large = false,
         )}
       >
         <div className="mx-auto flex min-h-16 w-full max-w-4xl items-center gap-2 px-4 sm:px-6">
-          <MenuButton />
+          {back && (
+            <Link
+              href={back}
+              aria-label="Back"
+              title="Back"
+              className="press -ml-2 flex size-11 shrink-0 items-center justify-center rounded-full text-text hover:bg-raised lg:hidden"
+            >
+              <ArrowLeft className="size-6" />
+            </Link>
+          )}
           <div
             className={cn(
               "min-w-0 flex-1 py-2 transition-[opacity,translate] duration-300",
@@ -55,19 +67,19 @@ export function TopBar({ title, subtitle, badges, actions, below, large = false,
             aria-hidden={large && !collapsed}
           >
             <div className="flex min-w-0 items-center gap-2">
-              <h1 className="min-w-0 truncate text-xl font-semibold tracking-tight">
+              <h1 className="flex min-w-0 text-xl font-semibold tracking-tight">
                 {titleOpensPalette ? (
                   <button
                     type="button"
                     onClick={openPalette}
                     title="Switch project"
-                    className="press -mx-2 flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 hover:bg-raised"
+                    className="press -ml-2 flex max-w-[calc(100%+0.5rem)] min-w-0 items-center gap-1 rounded-full py-0.5 pr-1.5 pl-2 hover:bg-raised"
                   >
                     <span className="truncate">{title}</span>
                     <ChevronDown className="size-4 shrink-0 text-faint" />
                   </button>
                 ) : (
-                  title
+                  <span className="truncate">{title}</span>
                 )}
               </h1>
               {badges}

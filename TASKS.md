@@ -1,7 +1,7 @@
 # ReConText Task Backlog
 
 > **Project:** ReConText  
-> **Version:** 0.0.4  
+> **Version:** 0.0.5  
 > **Last Updated:** 2026-12-02
 
 ---

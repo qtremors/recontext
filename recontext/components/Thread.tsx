@@ -1,15 +1,17 @@
 import { Archive, Inbox, Lightbulb, Lock, TriangleAlert } from "lucide-react";
+import { Board } from "@/components/Board";
 import { Feed } from "@/components/Feed";
 import { GithubIcon } from "@/components/icons";
 import { TopBar } from "@/components/TopBar";
 import { EmptyState, Segmented } from "@/components/ui";
+import { ViewToggle, type ThreadView } from "@/components/ViewToggle";
 import { getProjectOptions } from "@/lib/data";
 import type { Project } from "@/lib/db/schema";
-import { listIdeas, statusCounts, type StatusFilter } from "@/lib/services/ideas";
+import { boardIdeas, listIdeas, statusCounts, type StatusFilter } from "@/lib/services/ideas";
 
 const PAGE_SIZE = 200;
 const TABS: { value: StatusFilter; label: string }[] = [
-  { value: "open", label: "Open" },
+  { value: "active", label: "Active" },
   { value: "done", label: "Done" },
   { value: "dropped", label: "Dropped" },
   { value: "all", label: "All" },
@@ -20,22 +22,26 @@ type ThreadProps = {
   /** Null renders the Inbox. */
   project: Project | null;
   status: StatusFilter;
+  view: ThreadView;
 };
 
-export async function Thread({ userId, project, status }: ThreadProps) {
+export async function Thread({ userId, project, status, view }: ThreadProps) {
   const projectId = project?.id ?? null;
+  const board = view === "board";
   const [ideas, counts, options] = await Promise.all([
-    listIdeas(userId, { projectId, status, limit: PAGE_SIZE }),
+    board ? boardIdeas(userId, projectId) : listIdeas(userId, { projectId, status, limit: PAGE_SIZE }),
     statusCounts(userId, projectId),
     getProjectOptions(userId),
   ]);
-  const total = counts.open + counts.done + counts.dropped;
+  const active = counts.open + counts.in_progress;
+  const total = active + counts.done + counts.dropped;
   const basePath = project ? `/p/${project.slug}` : "/inbox";
   const slug = project?.slug ?? null;
 
   return (
     <>
       <TopBar
+        back={project ? "/projects" : undefined}
         titleOpensPalette
         title={project ? <span className="font-mono">/{project.slug}</span> : "Inbox"}
         subtitle={project ? project.description || project.githubFullName || project.name : "Ideas without a project"}
@@ -47,33 +53,41 @@ export async function Thread({ userId, project, status }: ThreadProps) {
           </>
         }
         actions={
-          project?.htmlUrl && (
+          <>
+          <ViewToggle view={view} listHref={basePath} boardHref={`${basePath}?view=board`} />
+          {project?.htmlUrl && (
             <a
               href={project.htmlUrl}
               target="_blank"
               rel="noreferrer"
               aria-label={`Open ${project.githubFullName} on GitHub`}
               title="Open on GitHub"
-              className="press flex size-11 items-center justify-center rounded-full text-muted hover:bg-raised hover:text-text"
+              className="press hidden size-11 items-center justify-center rounded-full text-muted hover:bg-raised hover:text-text sm:flex"
             >
               <GithubIcon className="size-5" />
             </a>
-          )
+          )}
+          </>
         }
         below={
+          !board && (
           <Segmented
             label="Filter by status"
             value={status}
             options={TABS.map((tab) => ({
               value: tab.value,
               label: tab.label,
-              count: tab.value === "all" ? total : counts[tab.value],
-              href: tab.value === "open" ? basePath : `${basePath}?status=${tab.value}`,
+              count: tab.value === "all" ? total : tab.value === "active" ? active : counts[tab.value as "done" | "dropped"],
+              href: tab.value === "active" ? basePath : `${basePath}?status=${tab.value}`,
             }))}
           />
+          )
         }
       />
 
+      {board ? (
+        <Board key={`${basePath}:board`} ideas={ideas} projects={options} threadSlug={slug} />
+      ) : (
       <Feed
         key={`${basePath}:${status}`}
         ideas={ideas.toReversed()}
@@ -84,6 +98,7 @@ export async function Thread({ userId, project, status }: ThreadProps) {
         composerLabel={project ? `/${project.slug}` : "Inbox"}
         empty={emptyState(status, project !== null)}
       />
+      )}
     </>
   );
 }

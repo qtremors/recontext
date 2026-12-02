@@ -1,10 +1,40 @@
 # ReConText Changelog
 
 > **Project:** ReConText  
-> **Version:** 0.0.4  
+> **Version:** 0.0.5  
 > **Last Updated:** 2026-12-02
 
 ---
+
+## [0.0.5] - 2026-12-02
+
+### Added
+- **In Progress**: New status between open and done.
+- **Kanban Board**: Open, In Progress and Done columns per project, with a switch for Dropped.
+- **Global Board**: Every project on one board from the sidebar.
+- **Drag And Drop**: Move cards between columns on desktop.
+- **Quick Actions**: Start, Mark Done and Reopen on each card.
+- **Add From Board**: Type into the Open column; `/project` works there too.
+- **List Or Board**: Toggle in each thread's top bar.
+- **Expressive Switch**: Used for Show Dropped.
+- **`delete_idea`**: MCP tool for deleting when asked.
+- **Bottom Navigation**: Inbox, Projects, Board, Search and Settings on phones.
+- **Navigation Rail**: On tablets, with the project list beside it from 1024px.
+- **Projects Screen**: Filterable project list with descriptions.
+- **Column Switcher**: Jump between board columns on phones and tablets.
+
+### Changed
+- Threads, counts and agents default to active ideas (open plus in progress).
+- Action sheet offers Start, Back To Open and Reopen As In Progress.
+- MCP and REST accept `in_progress`, `active` and report active counts.
+- Project threads open full screen on phones with a back arrow.
+- The bottom bar hides while typing.
+- Larger touch targets on board cards.
+- License updated to Tremors Source License 2.0.
+
+### Removed
+- Slide-out project drawer.
+- Old cheat sheets and documentation templates.
 
 ## [0.0.4] - 2026-12-02
 

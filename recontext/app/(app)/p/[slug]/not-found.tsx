@@ -6,7 +6,7 @@ import { EmptyState } from "@/components/ui";
 export default function ProjectNotFound() {
   return (
     <>
-      <TopBar title="Not Found" />
+      <TopBar title="Not Found" back="/projects" />
       <div className="flex flex-1 items-center justify-center">
         <EmptyState
           icon={<FolderSearch className="size-9" />}

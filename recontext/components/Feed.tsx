@@ -1,18 +1,6 @@
 "use client";
 
-import {
-  ArrowDown,
-  Bot,
-  Check,
-  CircleCheck,
-  CircleSlash,
-  Copy,
-  CornerUpRight,
-  Ellipsis,
-  Pencil,
-  RotateCcw,
-  Trash2,
-} from "lucide-react";
+import { ArrowDown, Bot, Check, CircleCheck, CircleDot, CircleSlash, Ellipsis, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { Fragment, useEffect, useLayoutEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import {
@@ -26,37 +14,26 @@ import {
 } from "@/app/actions";
 import { Composer } from "@/components/Composer";
 import { LoadingIndicator } from "@/components/LoadingIndicator";
-import { ProjectPicker } from "@/components/ProjectPicker";
 import { dayOf, RelativeTime, useNow } from "@/components/RelativeTime";
-import { Button, ConfirmDialog, IconButton, Sheet, SheetItem } from "@/components/ui";
-import { highlightParts, INBOX_SLUG, linkify, OLDER_PAGE_SIZE, parseCapture } from "@/lib/capture";
-import { copyText } from "@/lib/clipboard";
+import {
+  IdeaSheet,
+  IdeaText,
+  reducer,
+  STATUS_DONE_LABEL,
+  statusPatch,
+  uuid,
+  type ListIdea,
+  type Op,
+  type SheetState,
+  type UndoInfo,
+} from "@/components/ideaKit";
+import { Button, IconButton } from "@/components/ui";
+import { INBOX_SLUG, OLDER_PAGE_SIZE, parseCapture } from "@/lib/capture";
 import { cn } from "@/lib/cn";
 import { haptic } from "@/lib/haptics";
 import type { ProjectOption } from "@/lib/data";
-import type { IdeaStatus } from "@/lib/db/schema";
-import type { IdeaView, StatusFilter } from "@/lib/services/ideas";
-
-/** What Undo puts back, and the line shown in the idea's place meanwhile. */
-type UndoInfo = { label: string; status?: IdeaStatus; projectSlug?: string };
-type ListIdea = IdeaView & { pending?: boolean; undo?: UndoInfo };
-
-type Op = { type: "upsert"; idea: ListIdea } | { type: "patch"; id: string; patch: Partial<ListIdea> } | { type: "remove"; id: string };
-
-function reducer(state: ListIdea[], op: Op): ListIdea[] {
-  switch (op.type) {
-    case "upsert": {
-      const rest = state.filter((idea) => idea.id !== op.idea.id);
-      return [...rest, op.idea].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-    }
-    case "patch":
-      return state.map((idea) => (idea.id === op.id ? { ...idea, ...op.patch } : idea));
-    case "remove":
-      return state.filter((idea) => idea.id !== op.id);
-  }
-}
-
-type SheetState = { id: string; mode: "menu" | "edit" | "move" } | null;
+import type { IdeaView } from "@/lib/services/ideas";
+import { isClosed, matchesFilter, type IdeaStatus, type StatusFilter } from "@/lib/status";
 
 type FeedProps = {
   /** Thread order is oldest first; search keeps its ranking. */
@@ -88,7 +65,6 @@ export function Feed({ ideas, projects, threadSlug, status = "all", truncated, e
   const [stubs, setStubs] = useState<Record<string, ListIdea>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [sheet, setSheet] = useState<SheetState>(null);
-  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [, startTransition] = useTransition();
   const scroller = useRef<HTMLDivElement>(null);
   const now = useNow();
@@ -97,7 +73,7 @@ export function Feed({ ideas, projects, threadSlug, status = "all", truncated, e
   function belongsHere(idea: ListIdea): boolean {
     if (!isThread) return true;
     if ((idea.project?.slug ?? null) !== threadSlug) return false;
-    return status === "all" || idea.status === status;
+    return matchesFilter(idea.status, status);
   }
 
   // Ideas that left this view stay as an Undo line until it times out.
@@ -214,13 +190,8 @@ export function Feed({ ideas, projects, threadSlug, status = "all", truncated, e
 
   function setStatus(idea: ListIdea, status: IdeaStatus) {
     haptic("confirm");
-    const label = status === "done" ? "Marked done" : status === "dropped" ? "Dropped" : "Reopened";
-    change(
-      idea,
-      { status, closedAt: status === "open" ? null : new Date().toISOString() },
-      { label, status: idea.status },
-      () => setStatusAction(idea.id, status),
-    );
+    const label = isClosed(idea.status) && !isClosed(status) ? "Reopened" : STATUS_DONE_LABEL[status];
+    change(idea, statusPatch(status), { label, status: idea.status }, () => setStatusAction(idea.id, status));
   }
 
   function move(idea: ListIdea, slug: string) {
@@ -237,9 +208,7 @@ export function Feed({ ideas, projects, threadSlug, status = "all", truncated, e
     haptic("confirm");
     dismissStub(idea.id);
     if (info.status) {
-      change(idea, { status: info.status, closedAt: info.status === "open" ? null : idea.closedAt }, undefined, () =>
-        setStatusAction(idea.id, info.status!),
-      );
+      change(idea, statusPatch(info.status), undefined, () => setStatusAction(idea.id, info.status!));
     } else if (info.projectSlug) {
       const original = info.projectSlug === INBOX_SLUG ? null : projects.find((p) => p.slug === info.projectSlug);
       change(idea, { project: original ? { slug: original.slug, name: original.name } : null }, undefined, () =>
@@ -264,7 +233,7 @@ export function Feed({ ideas, projects, threadSlug, status = "all", truncated, e
     const parsed = parseCapture(text);
     const slug = parsed.slug === INBOX_SLUG ? null : (parsed.slug ?? threadSlug ?? null);
     const project = slug ? projects.find((p) => p.slug === slug) : undefined;
-    const landsHere = slug === (threadSlug ?? null) && (status === "open" || status === "all");
+    const landsHere = slug === (threadSlug ?? null) && matchesFilter("open", status);
     // The client picks the id, so the optimistic bubble and the saved idea are the same element.
     const id = uuid();
     let result: ActionResult<IdeaView> = { ok: false, error: "Not sent." };
@@ -295,7 +264,6 @@ export function Feed({ ideas, projects, threadSlug, status = "all", truncated, e
   }
 
   const selected = sheet ? (items.find((i) => i.id === sheet.id) ?? stubs[sheet.id]) : undefined;
-  const deleting = confirmDelete ? items.find((i) => i.id === confirmDelete) : undefined;
 
   return (
     <>
@@ -342,7 +310,7 @@ export function Feed({ ideas, projects, threadSlug, status = "all", truncated, e
                       showProject={!isThread || (idea.project?.slug ?? null) !== threadSlug}
                       error={errors[idea.id]}
                       onOpen={(mode) => setSheet({ id: idea.id, mode })}
-                      onToggleDone={() => setStatus(idea, idea.status === "open" ? "done" : "open")}
+                      onToggleDone={() => setStatus(idea, isClosed(idea.status) ? "open" : "done")}
                     />
                   )}
                 </Fragment>
@@ -367,46 +335,16 @@ export function Feed({ ideas, projects, threadSlug, status = "all", truncated, e
         <Composer projects={projects} threadSlug={threadSlug ?? null} threadLabel={composerLabel} onCapture={capture} />
       )}
 
-      <Sheet open={selected !== undefined} onClose={() => setSheet(null)} title={sheetTitle(sheet)} label="Idea actions" width="sm">
-        {selected && sheet?.mode === "menu" && (
-          <IdeaMenu
-            idea={selected}
-            onClose={() => setSheet(null)}
-            onStatus={(next) => setStatus(selected, next)}
-            onEdit={() => setSheet({ id: selected.id, mode: "edit" })}
-            onMove={() => setSheet({ id: selected.id, mode: "move" })}
-            onDelete={() => setConfirmDelete(selected.id)}
-          />
-        )}
-        {selected && sheet?.mode === "edit" && (
-          <EditForm
-            initial={selected.body}
-            onCancel={() => setSheet(null)}
-            onSave={(body) => {
-              setSheet(null);
-              if (body.trim() !== selected.body) edit(selected, body);
-            }}
-          />
-        )}
-        {selected && sheet?.mode === "move" && (
-          <ProjectPicker
-            projects={projects}
-            current={selected.project?.slug ?? INBOX_SLUG}
-            onPick={(slug) => {
-              setSheet(null);
-              if (slug !== (selected.project?.slug ?? INBOX_SLUG)) move(selected, slug);
-            }}
-          />
-        )}
-      </Sheet>
-
-      <ConfirmDialog
-        open={deleting !== undefined}
-        title="Delete Idea?"
-        message="It is removed for good. This can't be undone. Mark it done or dropped to keep a record instead."
-        confirmLabel="Delete"
-        onConfirm={() => deleting && remove(deleting.id)}
-        onClose={() => setConfirmDelete(null)}
+      <IdeaSheet
+        idea={selected}
+        mode={sheet?.mode}
+        projects={projects}
+        onMode={(mode) => selected && setSheet({ id: selected.id, mode })}
+        onClose={() => setSheet(null)}
+        onStatus={(next) => selected && setStatus(selected, next)}
+        onEdit={(body) => selected && edit(selected, body)}
+        onMove={(slug) => selected && move(selected, slug)}
+        onDelete={() => selected && remove(selected.id)}
       />
     </>
   );
@@ -414,22 +352,6 @@ export function Feed({ ideas, projects, threadSlug, status = "all", truncated, e
 
 /** How far a bubble must be dragged before letting go marks it done (or reopens it). */
 const SWIPE_THRESHOLD = 72;
-
-/** randomUUID only exists on HTTPS and localhost; getRandomValues also works on a LAN address. */
-function uuid(): string {
-  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  bytes[6] = (bytes[6] & 0x0f) | 0x40;
-  bytes[8] = (bytes[8] & 0x3f) | 0x80;
-  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-}
-
-function sheetTitle(sheet: SheetState): string | undefined {
-  if (sheet?.mode === "edit") return "Edit Idea";
-  if (sheet?.mode === "move") return "Move To";
-  return undefined;
-}
 
 function UndoRow({ label, onUndo }: { label: string; onUndo: () => void }) {
   return (
@@ -462,7 +384,8 @@ function Bubble({
   onToggleDone: () => void;
 }) {
   const agent = idea.source === "mcp";
-  const closed = idea.status !== "open";
+  const closed = isClosed(idea.status);
+  const working = idea.status === "in_progress";
   const card = useRef<HTMLElement>(null);
   const hint = useRef<HTMLSpanElement>(null);
   const swipe = useRef<{ x: number; y: number; dx: number; active: boolean; armed: boolean } | null>(null);
@@ -564,7 +487,9 @@ function Bubble({
             agent ? "rounded-bl-md" : "rounded-br-md",
             closed
               ? "bg-row text-muted"
-              : agent
+              : working
+                ? "bg-tertiary-container text-on-tertiary-container"
+                : agent
                 ? "bg-raised-2 text-text"
                 : "bg-primary-container text-on-primary-container",
             idea.pending && "opacity-70",
@@ -585,6 +510,11 @@ function Bubble({
               </Link>
             )}
             {idea.source === "api" && <span>API</span>}
+            {working && (
+              <span className="flex items-center gap-0.5 font-medium text-tertiary">
+                <CircleDot className="size-3" /> In Progress
+              </span>
+            )}
             {idea.status === "done" && (
               <span className="flex items-center gap-0.5 text-primary">
                 <CircleCheck className="size-3" /> Done
@@ -616,127 +546,5 @@ function Bubble({
         </p>
       )}
     </div>
-  );
-}
-
-function IdeaText({ text, highlight }: { text: string; highlight?: string }) {
-  return linkify(text).map((part, index) =>
-    part.kind === "link" ? (
-      <a key={index} href={part.href} target="_blank" rel="noreferrer" className="underline decoration-1 underline-offset-2 hover:opacity-80">
-        {part.value}
-      </a>
-    ) : highlight ? (
-      <Fragment key={index}>
-        {highlightParts(part.value, highlight).map((piece, i) =>
-          piece.match ? (
-            <mark key={i} className="rounded-[4px] bg-tertiary-container px-0.5 text-on-tertiary-container">
-              {piece.text}
-            </mark>
-          ) : (
-            <Fragment key={i}>{piece.text}</Fragment>
-          ),
-        )}
-      </Fragment>
-    ) : (
-      <Fragment key={index}>{part.value}</Fragment>
-    ),
-  );
-}
-
-function IdeaMenu({
-  idea,
-  onClose,
-  onStatus,
-  onEdit,
-  onMove,
-  onDelete,
-}: {
-  idea: ListIdea;
-  onClose: () => void;
-  onStatus: (status: IdeaStatus) => void;
-  onEdit: () => void;
-  onMove: () => void;
-  onDelete: () => void;
-}) {
-  const [copied, setCopied] = useState<"done" | "failed" | null>(null);
-  const run = (action: () => void) => {
-    onClose();
-    action();
-  };
-
-  return (
-    <div className="pb-3">
-      <p className="mx-6 mt-4 mb-3 line-clamp-3 text-sm text-muted md:mt-6">{idea.body}</p>
-      {idea.status === "open" ? (
-        <SheetItem icon={<Check className="size-5" />} onClick={() => run(() => onStatus("done"))}>
-          Mark Done
-        </SheetItem>
-      ) : (
-        <SheetItem icon={<RotateCcw className="size-5" />} onClick={() => run(() => onStatus("open"))}>
-          Reopen
-        </SheetItem>
-      )}
-      {idea.status !== "dropped" && (
-        <SheetItem icon={<CircleSlash className="size-5" />} onClick={() => run(() => onStatus("dropped"))}>
-          Drop
-        </SheetItem>
-      )}
-      <SheetItem icon={<Pencil className="size-5" />} onClick={onEdit}>
-        Edit
-      </SheetItem>
-      <SheetItem icon={<CornerUpRight className="size-5" />} onClick={onMove} hint={idea.project ? `/${idea.project.slug}` : "Inbox"}>
-        Move To
-      </SheetItem>
-      <SheetItem
-        icon={<Copy className="size-5" />}
-        onClick={() =>
-          copyText(idea.body).then((ok) => {
-            setCopied(ok ? "done" : "failed");
-            if (ok) setTimeout(onClose, 500);
-          })
-        }
-      >
-        {copied === "done" ? "Copied" : copied === "failed" ? "Couldn't Copy" : "Copy Text"}
-      </SheetItem>
-      <SheetItem icon={<Trash2 className="size-5" />} tone="danger" onClick={() => run(onDelete)}>
-        Delete
-      </SheetItem>
-    </div>
-  );
-}
-
-function EditForm({ initial, onSave, onCancel }: { initial: string; onSave: (body: string) => void; onCancel: () => void }) {
-  const [body, setBody] = useState(initial);
-  return (
-    <form
-      className="px-6 pb-6"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (body.trim()) onSave(body);
-      }}
-    >
-      <textarea
-        value={body}
-        onChange={(event) => setBody(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
-            event.preventDefault();
-            if (body.trim()) onSave(body);
-          }
-        }}
-        autoFocus
-        rows={4}
-        aria-label="Idea text"
-        className="auto-grow max-h-[50dvh] min-h-28 w-full resize-none rounded-[16px] bg-raised-2 px-4 py-3 text-base md:text-[15px] leading-relaxed outline-none focus:ring-2 focus:ring-primary"
-      />
-      <div className="mt-4 flex justify-end gap-2">
-        <Button variant="text" onClick={onCancel}>
-          Cancel
-        </Button>
-        <Button type="submit" disabled={!body.trim()}>
-          Save
-        </Button>
-      </div>
-    </form>
   );
 }

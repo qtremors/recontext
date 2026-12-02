@@ -206,7 +206,8 @@ export function Segmented({ options, value, label }: { options: SegmentOption[];
             scroll={false}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "press flex h-9 shrink-0 items-center gap-1.5 px-4 text-sm font-medium transition-colors",
+              // Phones: equal shares of the width so every option fits; wider screens: natural width.
+              "press flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 px-2 text-sm font-medium whitespace-nowrap transition-colors sm:h-9 sm:flex-none sm:px-4",
               index === 0 ? "rounded-l-full rounded-r-md" : index === options.length - 1 ? "rounded-l-md rounded-r-full" : "rounded-md",
               active ? "bg-secondary-container text-on-secondary-container" : "bg-row text-muted hover:bg-raised hover:text-text",
             )}
@@ -273,4 +274,45 @@ const BADGE_TONES = [
 /** Round tinted icon badge for leading row icons. The same key always gets the same tone. */
 export function IconBadge({ tone, children }: { tone: 0 | 1 | 2; children: React.ReactNode }) {
   return <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-full", BADGE_TONES[tone])}>{children}</span>;
+}
+
+/**
+ * M3 Expressive switch: a real role="switch" button. The thumb grows when on (and while
+ * pressed) and springs across the track.
+ */
+export function Switch({
+  checked,
+  onChange,
+  label,
+  className,
+}: {
+  checked: boolean;
+  onChange: (next: boolean) => void;
+  label: string;
+  className?: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      onClick={() => onChange(!checked)}
+      className={cn(
+        "group/switch relative inline-flex h-8 w-[52px] shrink-0 items-center rounded-full border-2 transition-colors duration-200",
+        checked ? "border-primary bg-primary" : "border-faint bg-raised-2",
+        className,
+      )}
+    >
+      <span
+        aria-hidden
+        className={cn(
+          "absolute top-1/2 -translate-y-1/2 rounded-full transition-all duration-[var(--spring-duration)] ease-[var(--spring)]",
+          checked
+            ? "left-[22px] size-6 bg-on-primary group-active/switch:left-[20px] group-active/switch:size-7"
+            : "left-1.5 size-4 bg-faint group-active/switch:left-0.5 group-active/switch:size-7",
+        )}
+      />
+    </button>
+  );
 }
