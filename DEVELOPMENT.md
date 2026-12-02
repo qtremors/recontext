@@ -2,7 +2,7 @@
 
 How ReConText is built, how to set it up, and the rules the code follows.
 
-**Version:** 0.0.3 | **Last Updated:** 2026-12-02
+**Version:** 0.0.4 | **Last Updated:** 2026-12-02
 
 ---
 
@@ -17,6 +17,7 @@ How ReConText is built, how to set it up, and the rules the code follows.
 - [Capture Syntax](#capture-syntax)
 - [REST API](#rest-api)
 - [MCP Server](#mcp-server)
+- [UI](#ui)
 - [Rules the Code Follows](#rules-the-code-follows)
 - [Testing](#testing)
 - [Troubleshooting](#troubleshooting)
@@ -92,14 +93,21 @@ Nothing reads these at import time, so `next build` works without them.
 ```text
 recontext/
   app/
-    (app)/layout.tsx        Signed-in shell; schedules background repo sync with after()
+    (app)/layout.tsx        Signed-in shell (sidebar, drawer, Ctrl K palette, background repo sync)
     (app)/inbox, p/[slug]   Threads (Inbox and one per project)
-    (app)/search, settings
+    (app)/search, settings, share
+    (app)/*/loading.tsx     Page-shaped placeholders (components/Skeletons.tsx), one per route
+    (app)/template, error   Fade between screens; retry screen
+    manifest.ts, icon.svg   Install manifest with share target; favicon
     actions.ts              Server actions for every UI mutation
     api/auth/[...all]       Better Auth handler
     api/v1/...              REST API
     api/mcp                 MCP endpoint
-  components/               Client UI: Shell, Thread, IdeaList, IdeaItem, Composer, settings controls
+  components/
+    ui.tsx                  Shared pieces: Button, IconButton, Sheet, ConfirmDialog, Segmented, EmptyState, IconBadge
+    Shell.tsx, TopBar.tsx   App frame and screen headers
+    Thread.tsx, Feed.tsx    Thread screen; optimistic list, undo lines, action sheet
+    Composer.tsx            Input with / completion and destination picker
   lib/
     capture.ts              Pure parsing: /slug, slugs, completion ranking, linkify (no imports)
     db/schema.ts            Drizzle schema (auth + app tables)
@@ -138,7 +146,7 @@ Change the schema in `lib/db/schema.ts`, then run `npm run db:generate` and comm
 3. Upserts projects by `(user_id, github_repo_id)`. Existing projects **keep their slug** even if the repo is renamed. New repos get `name`, then `owner-name`, then `owner-name-2`.
 4. Flags repos it no longer sees as `missing` instead of deleting them.
 
-It runs from **Sync Now** in Settings and in the background (`after()`) on any page load when the last sync is older than 6 hours.
+It runs from **Sync** in Settings, and from the browser after a page shows when the session says the last sync is older than 6 hours (`autoSyncAction`, which re-checks the database). The sidebar refreshes itself when the sync changes anything.
 
 ## Capture Syntax
 
@@ -182,8 +190,27 @@ All routes take `Authorization: Bearer <token>` and return JSON. Errors are `{ "
 
 `AppError` messages come back as tool errors (`isError: true`), so an agent sees "No project called /x" rather than a protocol failure.
 
+## UI
+
+- **Theme:** pure black only. Accent roles are generated with Material Color Utilities (`SchemeTonalSpot`, dark) from the logo blue `#2F6FE4`; rows step up through `#141414`, `#1A1A1A` and `#262626`. Tokens live in `app/globals.css` and map to Tailwind colors (`bg-row`, `text-faint`, `bg-primary-container`...).
+- **Font:** Roboto Flex through `next/font`, downloaded at build time and served from the app.
+- **Shapes:** pill buttons that tighten with a spring when pressed (`.press`), 16px fields (16px text on phones so iOS doesn't zoom), 24px connected groups with 2px gaps (`.group-connected`), 28px sheets.
+- **Motion:** two damped springs sampled into CSS `linear()` (`--spring`, `--spring-fast`). `prefers-reduced-motion` turns animation off.
+- **Layout:** below 768px a drawer opens from the menu button and is `inert` while closed; from 768px the sidebar stays. Content is capped at `max-w-4xl`. Safe-area insets pad the top bar, drawer and composer.
+- **Sheets:** `Sheet` wraps `<dialog>`: a bottom sheet on phones, a dialog on wider screens. Menus, pickers, edits and confirmations all use it; there are no toasts.
+- **Optimistic feed:** `Feed` applies every change with `useOptimistic`. New ideas get a client UUID, so the optimistic bubble and the saved row are the same element. An idea that leaves the current filter becomes an Undo line for 8 seconds. Touch screens open actions with a tap; pointer screens get a hover toolbar and right-click.
+- **Loading:** each route has its own placeholder with the real top bar. Spinners are `LoadingIndicator`: one 60-point polygon morphing through expressive outlines with the Web Animations API while it turns; still under Reduce Motion.
+- **Top bars:** `TopBar large` shows a big title that folds into the bar once it slides under it (IntersectionObserver). Thread titles open the project switcher.
+- **Touch:** bubbles swipe sideways to toggle done (pointer events, `touch-action: pan-y`, transforms set directly), tighten while pressed (`.press-touch`), and `lib/haptics.ts` vibrates on send, done, undo and delete unless Reduce Motion is on.
+- **Paging:** threads show the latest 200 and page back 100 at a time with `olderIdeasAction`, restoring the scroll position.
+- **Share target:** Android's share sheet opens `/share` with the text filled in. Nothing saves until you press Save, so a crafted link can't add ideas.
+- **Logo:** `public/recontext.svg` (500×500) and the tighter `app/icon.svg` favicon are hand-built vectors; `icon-512.png` and `apple-icon.png` are renders of them.
+
 ## Rules the Code Follows
 
+- **Sessions come from a signed cookie cache** (5 minutes), so most requests skip the session query. Allow-list removal still applies at the next sign-in.
+- **Client components import only types from `lib/services`.** Shared constants live in `lib/capture.ts`, which has no imports, so database code never reaches the browser bundle.
+- **Saving with a client id is idempotent** (`on conflict do nothing`, then return the saved idea), so a retried send succeeds.
 - **Every query is scoped by the signed-in user's id.** Server actions take ids or slugs from the client but always pair them with `requireUser().id`. Project slugs from clients are resolved through `resolveProjectId()`, never trusted as ids.
 - **Services throw `AppError` for anything the user should read.** Other errors are logged and shown as a generic message.
 - **No env access at import time.** `db()` and `auth()` are lazy, and `currentUser()` reads `headers()` before touching auth so pages stay dynamic during build.

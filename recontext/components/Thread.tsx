@@ -1,9 +1,8 @@
-import { Archive, ExternalLink, Lock, TriangleAlert } from "lucide-react";
-import Link from "next/link";
-import { Composer } from "@/components/Composer";
+import { Archive, Inbox, Lightbulb, Lock, TriangleAlert } from "lucide-react";
+import { Feed } from "@/components/Feed";
 import { GithubIcon } from "@/components/icons";
-import { IdeaList } from "@/components/IdeaList";
-import { cn } from "@/lib/cn";
+import { TopBar } from "@/components/TopBar";
+import { EmptyState, Segmented } from "@/components/ui";
 import { getProjectOptions } from "@/lib/data";
 import type { Project } from "@/lib/db/schema";
 import { listIdeas, statusCounts, type StatusFilter } from "@/lib/services/ideas";
@@ -36,72 +35,83 @@ export async function Thread({ userId, project, status }: ThreadProps) {
 
   return (
     <>
-      <header className="border-b border-border bg-surface/80 px-4 pt-3 pb-0 pl-16 backdrop-blur md:pl-6">
-        <div className="flex items-center gap-2">
-          <h1 className="truncate text-lg font-semibold">{project ? `/${project.slug}` : "Inbox"}</h1>
-          {project?.isPrivate && <Lock className="size-4 shrink-0 text-muted" aria-label="Private repo" />}
-          {project?.archived && <Badge icon={<Archive className="size-3" />}>Archived</Badge>}
-          {project?.missing && <Badge icon={<TriangleAlert className="size-3" />}>Not On GitHub</Badge>}
-          {project?.htmlUrl && (
+      <TopBar
+        titleOpensPalette
+        title={project ? <span className="font-mono">/{project.slug}</span> : "Inbox"}
+        subtitle={project ? project.description || project.githubFullName || project.name : "Ideas without a project"}
+        badges={
+          <>
+            {project?.isPrivate && <Lock className="size-4 shrink-0 text-faint" aria-label="Private repo" />}
+            {project?.archived && <Badge icon={<Archive className="size-3" />}>Archived</Badge>}
+            {project?.missing && <Badge icon={<TriangleAlert className="size-3" />}>Not On GitHub</Badge>}
+          </>
+        }
+        actions={
+          project?.htmlUrl && (
             <a
               href={project.htmlUrl}
               target="_blank"
               rel="noreferrer"
-              className="ml-auto flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-sm text-muted hover:bg-surface-2"
+              aria-label={`Open ${project.githubFullName} on GitHub`}
+              title="Open on GitHub"
+              className="press flex size-11 items-center justify-center rounded-full text-muted hover:bg-raised hover:text-text"
             >
-              <GithubIcon className="size-4" />
-              <span className="hidden sm:inline">{project.githubFullName}</span>
-              <ExternalLink className="size-3" />
+              <GithubIcon className="size-5" />
             </a>
-          )}
-        </div>
-        <p className="mt-0.5 line-clamp-1 text-sm text-muted">
-          {project ? project.description || project.name : "Ideas without a project. Move them when you know where they go."}
-        </p>
-        <nav className="mt-2 -mb-px flex gap-1 overflow-x-auto" aria-label="Filter by status">
-          {TABS.map((tab) => {
-            const count = tab.value === "all" ? total : counts[tab.value];
-            const active = status === tab.value;
-            return (
-              <Link
-                key={tab.value}
-                href={tab.value === "open" ? basePath : `${basePath}?status=${tab.value}`}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "border-b-2 px-3 py-2 text-sm whitespace-nowrap",
-                  active ? "border-accent font-medium text-accent" : "border-transparent text-muted hover:text-text",
-                )}
-              >
-                {tab.label} <span className="tabular-nums opacity-70">{count}</span>
-              </Link>
-            );
-          })}
-        </nav>
-      </header>
+          )
+        }
+        below={
+          <Segmented
+            label="Filter by status"
+            value={status}
+            options={TABS.map((tab) => ({
+              value: tab.value,
+              label: tab.label,
+              count: tab.value === "all" ? total : counts[tab.value],
+              href: tab.value === "open" ? basePath : `${basePath}?status=${tab.value}`,
+            }))}
+          />
+        }
+      />
 
-      <IdeaList
+      <Feed
+        key={`${basePath}:${status}`}
         ideas={ideas.toReversed()}
         projects={options}
         threadSlug={slug}
+        status={status}
         truncated={ideas.length === PAGE_SIZE}
-        emptyText={emptyText(status, project !== null)}
+        composerLabel={project ? `/${project.slug}` : "Inbox"}
+        empty={emptyState(status, project !== null)}
       />
-
-      <Composer projects={options} threadSlug={slug} threadLabel={project ? `/${project.slug}` : "Inbox"} />
     </>
   );
 }
 
-function emptyText(status: StatusFilter, inProject: boolean): string {
-  if (status === "done") return "Nothing marked done yet.";
-  if (status === "dropped") return "Nothing dropped.";
-  if (status === "all") return "No ideas here yet.";
-  return inProject ? "No open ideas. Type one below." : "Inbox zero. Type /project idea below.";
+function emptyState(status: StatusFilter, inProject: boolean) {
+  if (status === "done") return <EmptyState icon={<Lightbulb className="size-9" />} title="Nothing Done Yet" text="Ideas you mark done show up here." />;
+  if (status === "dropped") return <EmptyState icon={<Lightbulb className="size-9" />} title="Nothing Dropped" />;
+  if (inProject) {
+    return (
+      <EmptyState
+        icon={<Lightbulb className="size-9" />}
+        title={status === "all" ? "No Ideas Yet" : "No Open Ideas"}
+        text="Type one below. Agents read them through MCP."
+      />
+    );
+  }
+  return (
+    <EmptyState
+      icon={<Inbox className="size-9" />}
+      title="Inbox Zero"
+      text="Type /project and an idea below, or just the idea to keep it here."
+    />
+  );
 }
 
 function Badge({ icon, children }: { icon: React.ReactNode; children: React.ReactNode }) {
   return (
-    <span className="flex shrink-0 items-center gap-1 rounded-full bg-warn-soft px-2 py-0.5 text-xs text-warn">
+    <span className="flex shrink-0 items-center gap-1 rounded-full bg-tertiary-container px-2 py-0.5 text-xs font-medium text-on-tertiary-container">
       {icon}
       {children}
     </span>

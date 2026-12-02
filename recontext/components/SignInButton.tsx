@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { LoadingIndicator } from "@/components/LoadingIndicator";
+import { Button } from "@/components/ui";
 import { authClient } from "@/lib/auth-client";
 import { GithubIcon } from "./icons";
 
@@ -12,20 +14,19 @@ export function SignInButton() {
     const result = await authClient.signIn.social({
       provider: "github",
       callbackURL: "/inbox",
-      errorCallbackURL: "/?error=signin",
+      errorCallbackURL: "/",
     });
     if (result.error) setPending(false);
   }
 
   return (
-    <button
-      type="button"
+    <Button
       onClick={signIn}
       disabled={pending}
-      className="flex w-full items-center justify-center gap-2 rounded-full bg-text px-5 py-3 font-medium text-bg transition hover:opacity-90 disabled:opacity-60"
+      className="h-14 w-full text-base"
+      icon={pending ? <LoadingIndicator size={22} label="Opening GitHub" /> : <GithubIcon className="size-5" />}
     >
-      <GithubIcon className="size-5" />
-      {pending ? "Opening GitHub…" : "Sign In With GitHub"}
-    </button>
+      {pending ? "Opening GitHub" : "Sign In With GitHub"}
+    </Button>
   );
 }

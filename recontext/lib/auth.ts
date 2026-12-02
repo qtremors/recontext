@@ -34,6 +34,8 @@ function createAuth() {
     session: {
       expiresIn: 60 * 60 * 24 * 60,
       updateAge: 60 * 60 * 24,
+      // Signed session copy in a cookie: most requests skip the session lookup in the database.
+      cookieCache: { enabled: true, maxAge: 5 * 60 },
     },
     databaseHooks: {
       user: {

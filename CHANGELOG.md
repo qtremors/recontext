@@ -1,10 +1,42 @@
 # ReConText Changelog
 
 > **Project:** ReConText  
-> **Version:** 0.0.3  
+> **Version:** 0.0.4  
 > **Last Updated:** 2026-12-02
 
 ---
+
+## [0.0.4] - 2026-12-02
+
+### Added
+- **OLED Design**: Pure black theme with tonal accents, Roboto Flex and spring motion.
+- **Adaptive Layout**: Drawer on phones, fixed sidebar from tablets up, safe-area aware.
+- **Instant Actions**: New ideas, done, drop, move and edit show before the server answers.
+- **Undo**: Done, dropped and moved ideas leave an Undo line in place.
+- **Swipe To Done**: Drag an idea sideways on touch screens to mark it done or reopen it.
+- **Action Sheet**: Tap an idea on touch screens; hover toolbar and right-click on desktop.
+- **Project Switcher**: `Ctrl K` palette; `/` anywhere starts an idea.
+- **Destination Picker**: Choose the project from the composer without typing a slash.
+- **Day Headings**: Today, Yesterday and dates between ideas.
+- **Load Older**: Threads page back past the latest 200 ideas.
+- **Jump To Latest**: Button back to the newest idea after scrolling up.
+- **Search Highlights**: Matching words are marked in results.
+- **Install And Share**: Installable app with Share to ReConText on Android.
+- **Logo**: New vector logo and icons.
+- **Loading And Error Screens**: Page-shaped placeholders while loading, retry on failure.
+- **Expressive Loader**: Shape-morphing loading indicator.
+- **Collapsing Title**: Settings title folds into the top bar on scroll.
+- **Haptics**: Light vibration on send, done, undo and delete where supported.
+
+### Changed
+- Pages load with fewer database round trips.
+- Repo sync runs after the page shows and refreshes the sidebar itself.
+- Settings uses grouped rows, in-app confirmations and snippet tabs.
+
+### Fixed
+- Changes no longer need a manual refresh to show.
+- Copy works when the app is opened over plain HTTP.
+- A resent idea no longer fails after a dropped connection.
 
 ## [0.0.3] - 2026-12-02
 

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   applySlashCompletion,
+  highlightParts,
   linkify,
   parseCapture,
   rankSlugs,
@@ -121,5 +122,29 @@ describe("linkify", () => {
 
   it("returns plain text when there is no link", () => {
     assert.deepEqual(linkify("no links"), [{ kind: "text", value: "no links" }]);
+  });
+});
+
+describe("highlightParts", () => {
+  it("marks every case-insensitive match of each word", () => {
+    assert.deepEqual(highlightParts("Fix the Path bar path", "path"), [
+      { text: "Fix the ", match: false },
+      { text: "Path", match: true },
+      { text: " bar ", match: false },
+      { text: "path", match: true },
+    ]);
+  });
+
+  it("prefers the longer word when words overlap", () => {
+    assert.deepEqual(highlightParts("pathbar", "path pathbar"), [{ text: "pathbar", match: true }]);
+  });
+
+  it("ignores one-letter words and treats regex characters literally", () => {
+    assert.deepEqual(highlightParts("a (b) c", "a"), [{ text: "a (b) c", match: false }]);
+    assert.deepEqual(highlightParts("use a.b now", "a.b"), [
+      { text: "use ", match: false },
+      { text: "a.b", match: true },
+      { text: " now", match: false },
+    ]);
   });
 });

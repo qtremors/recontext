@@ -1,9 +1,11 @@
 "use client";
 
-import { LogOut, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { Download, Hash, LogOut, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { createProjectAction, deleteProjectAction, syncReposAction } from "@/app/actions";
+import { LoadingIndicator } from "@/components/LoadingIndicator";
+import { Button, ConfirmDialog, IconButton } from "@/components/ui";
 import { authClient } from "@/lib/auth-client";
 import { cn } from "@/lib/cn";
 
@@ -11,9 +13,11 @@ export function SignOutButton() {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   return (
-    <button
-      type="button"
+    <Button
+      variant="outline"
+      size="sm"
       disabled={pending}
+      icon={<LogOut className="size-4" />}
       onClick={() =>
         startTransition(async () => {
           await authClient.signOut();
@@ -21,11 +25,9 @@ export function SignOutButton() {
           router.refresh();
         })
       }
-      className="flex items-center gap-2 rounded-full border border-border px-4 py-2 text-sm hover:bg-surface-2 disabled:opacity-50"
     >
-      <LogOut className="size-4" />
       Sign Out
-    </button>
+    </Button>
   );
 }
 
@@ -34,26 +36,26 @@ export function SyncReposButton() {
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
 
   return (
-    <div className="flex flex-col items-end gap-1">
-      <button
-        type="button"
+    <div className="flex shrink-0 flex-col items-end gap-1">
+      <Button
+        variant="tonal"
+        size="sm"
         disabled={pending}
+        icon={pending ? <LoadingIndicator size={18} label="Syncing" /> : <RefreshCw className="size-4" />}
         onClick={() =>
           startTransition(async () => {
             const result = await syncReposAction();
             setMessage(
               result.ok
-                ? { text: `${result.data.added} new, ${result.data.missing} gone`, error: false }
+                ? { text: result.data.added || result.data.missing ? `${result.data.added} new, ${result.data.missing} gone` : "Up to date", error: false }
                 : { text: result.error, error: true },
             );
           })
         }
-        className="flex items-center gap-2 rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-fg disabled:opacity-60"
       >
-        <RefreshCw className={cn("size-4", pending && "animate-spin")} />
-        {pending ? "Syncing" : "Sync Now"}
-      </button>
-      {message && <span className={cn("text-xs", message.error ? "text-danger" : "text-muted")}>{message.text}</span>}
+        {pending ? "Syncing" : "Sync"}
+      </Button>
+      {message && <span className={cn("max-w-40 text-right text-xs", message.error ? "text-error" : "text-faint")}>{message.text}</span>}
     </div>
   );
 }
@@ -65,7 +67,7 @@ export function NewProjectForm() {
 
   return (
     <form
-      className="flex w-full flex-col gap-1"
+      className="flex min-w-0 flex-1 flex-col gap-1"
       onSubmit={(event) => {
         event.preventDefault();
         startTransition(async () => {
@@ -86,19 +88,14 @@ export function NewProjectForm() {
           placeholder="New project name"
           aria-label="New project name"
           maxLength={100}
-          className="min-w-0 flex-1 rounded-2xl border border-border bg-bg px-3 py-2 text-sm outline-none placeholder:text-muted focus:border-accent"
+          className="h-11 min-w-0 flex-1 rounded-[16px] bg-raised-2 px-4 text-base md:text-[15px] outline-none placeholder:text-faint focus:ring-2 focus:ring-primary"
         />
-        <button
-          type="submit"
-          disabled={pending || !name.trim()}
-          className="flex items-center gap-1 rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-fg disabled:opacity-50"
-        >
-          <Plus className="size-4" />
-          Add
-        </button>
+        <IconButton label="Add project" tone="primary" type="submit" disabled={pending || !name.trim()}>
+          <Plus className="size-5" />
+        </IconButton>
       </div>
       {error && (
-        <span role="alert" className="text-xs text-danger">
+        <span role="alert" className="px-1 text-xs text-error">
           {error}
         </span>
       )}
@@ -106,25 +103,89 @@ export function NewProjectForm() {
   );
 }
 
-export function DeleteProjectButton({ id, slug, ideaCount }: { id: string; slug: string; ideaCount: number }) {
+export function ProjectRow({ id, slug, ideaCount }: { id: string; slug: string; ideaCount: number }) {
+  const [confirming, setConfirming] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+
   return (
-    <button
-      type="button"
-      aria-label={`Delete /${slug}`}
-      title="Delete"
-      disabled={pending}
-      onClick={() => {
-        const note = ideaCount > 0 ? ` Its ${ideaCount} ideas move to the Inbox.` : "";
-        if (!window.confirm(`Delete /${slug}?${note}`)) return;
-        startTransition(async () => {
-          const result = await deleteProjectAction(id);
-          if (!result.ok) window.alert(result.error);
-        });
-      }}
-      className="rounded-full p-2 text-muted hover:bg-danger-soft hover:text-danger disabled:opacity-50"
-    >
-      <Trash2 className="size-4" />
-    </button>
+    <div className={cn("flex min-h-16 items-center gap-4 px-5 py-3", pending && "opacity-50")}>
+      <span className="flex size-10 items-center justify-center rounded-full bg-raised-2 text-faint">
+        <Hash className="size-5" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="truncate font-mono text-sm">/{slug}</div>
+        <div className="text-xs text-faint">{error ?? `${ideaCount} ${ideaCount === 1 ? "idea" : "ideas"}`}</div>
+      </div>
+      <IconButton label={`Delete /${slug}`} tone="danger" size="sm" onClick={() => setConfirming(true)}>
+        <Trash2 className="size-4" />
+      </IconButton>
+      <ConfirmDialog
+        open={confirming}
+        title={`Delete /${slug}?`}
+        message={ideaCount > 0 ? `Its ${ideaCount} ${ideaCount === 1 ? "idea moves" : "ideas move"} to the Inbox.` : "It has no ideas."}
+        confirmLabel="Delete"
+        onClose={() => setConfirming(false)}
+        onConfirm={() =>
+          startTransition(async () => {
+            const result = await deleteProjectAction(id);
+            if (!result.ok) setError(result.error);
+          })
+        }
+      />
+    </div>
+  );
+}
+
+type InstallPromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
+
+/** Offers the browser's install prompt where it exists; otherwise says how to install. */
+export function InstallRow({ icon }: { icon: React.ReactNode }) {
+  const [prompt, setPrompt] = useState<InstallPromptEvent | null>(null);
+  const [installed, setInstalled] = useState(false);
+
+  useEffect(() => {
+    const onPrompt = (event: Event) => {
+      event.preventDefault();
+      setPrompt(event as InstallPromptEvent);
+    };
+    const onInstalled = () => setInstalled(true);
+    window.addEventListener("beforeinstallprompt", onPrompt);
+    window.addEventListener("appinstalled", onInstalled);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", onPrompt);
+      window.removeEventListener("appinstalled", onInstalled);
+    };
+  }, []);
+
+  return (
+    <div className="flex min-h-[72px] items-center gap-4 px-5 py-3">
+      {icon}
+      <div className="min-w-0 flex-1">
+        <div className="font-medium">Install App</div>
+        <div className="text-sm text-faint">
+          {installed
+            ? "Installed"
+            : prompt
+              ? "Opens like an app and adds Share to ReConText on Android"
+              : "Use your browser's Install or Add to Home Screen"}
+        </div>
+      </div>
+      {prompt && !installed && (
+        <Button
+          variant="tonal"
+          size="sm"
+          icon={<Download className="size-4" />}
+          onClick={async () => {
+            await prompt.prompt();
+            const choice = await prompt.userChoice;
+            if (choice.outcome === "accepted") setInstalled(true);
+            setPrompt(null);
+          }}
+        >
+          Install
+        </Button>
+      )}
+    </div>
   );
 }

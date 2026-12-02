@@ -1,5 +1,8 @@
+import { Search, SearchX } from "lucide-react";
 import type { Metadata } from "next";
-import { IdeaList } from "@/components/IdeaList";
+import { Feed } from "@/components/Feed";
+import { TopBar } from "@/components/TopBar";
+import { EmptyState } from "@/components/ui";
 import { getProjectOptions } from "@/lib/data";
 import { listIdeas } from "@/lib/services/ideas";
 import { requireUser } from "@/lib/session";
@@ -16,24 +19,37 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      <header className="border-b border-border bg-surface/80 px-4 py-3 pl-16 backdrop-blur md:pl-6">
-        <form action="/search" role="search" className="mx-auto max-w-3xl">
-          <input
-            type="search"
-            name="q"
-            defaultValue={query}
-            autoFocus={!query}
-            placeholder="Search all ideas"
-            aria-label="Search all ideas"
-            className="w-full rounded-full border border-border bg-bg px-4 py-2 outline-none placeholder:text-muted focus:border-accent"
-          />
-        </form>
-      </header>
-      <IdeaList
+      <TopBar
+        title="Search"
+        subtitle={query ? `${ideas.length === 100 ? "100+" : ideas.length} ${ideas.length === 1 ? "result" : "results"}` : "Every project, open or closed"}
+        below={
+          <form action="/search" role="search" className="relative">
+            <Search className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-faint" />
+            <input
+              type="search"
+              name="q"
+              defaultValue={query}
+              autoFocus={!query}
+              enterKeyHint="search"
+              placeholder="Search ideas"
+              aria-label="Search ideas"
+              className="h-12 w-full rounded-full bg-row pr-5 pl-12 text-base md:text-[15px] outline-none placeholder:text-faint focus:ring-2 focus:ring-primary"
+            />
+          </form>
+        }
+      />
+      <Feed
+        key={query}
         ideas={ideas}
         projects={options}
-        stickToBottom={false}
-        emptyText={query ? `Nothing matches "${query}".` : "Search every project, open or closed."}
+        highlight={query}
+        empty={
+          query ? (
+            <EmptyState icon={<SearchX className="size-9" />} title="No Matches" text={`Nothing matches "${query}".`} />
+          ) : (
+            <EmptyState icon={<Search className="size-9" />} title="Search Ideas" text="Words and parts of words both match." />
+          )
+        }
       />
     </>
   );

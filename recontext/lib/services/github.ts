@@ -148,3 +148,13 @@ export function needsRepoSync(reposSyncedAt: Date | null | undefined): boolean {
   if (!reposSyncedAt) return true;
   return Date.now() - new Date(reposSyncedAt).getTime() > REPO_SYNC_MAX_AGE_MS;
 }
+
+/**
+ * Syncs only when the stored sync time is stale. The browser calls this after the
+ * page shows, so a slow GitHub round trip never blocks rendering.
+ */
+export async function syncReposIfStale(userId: string): Promise<SyncResult | null> {
+  const [row] = await db().select({ syncedAt: user.reposSyncedAt }).from(user).where(eq(user.id, userId)).limit(1);
+  if (!needsRepoSync(row?.syncedAt)) return null;
+  return syncRepos(userId);
+}

@@ -52,10 +52,15 @@ export async function findProjectBySlug(userId: string, slug: string): Promise<P
  * Throws a readable error for unknown slugs so a typo never lands in the wrong place.
  */
 export async function resolveProjectId(userId: string, slug: string | null | undefined): Promise<string | null> {
+  return (await resolveProject(userId, slug))?.id ?? null;
+}
+
+/** Like resolveProjectId, but returns the project so callers can skip a second lookup. */
+export async function resolveProject(userId: string, slug: string | null | undefined): Promise<Project | null> {
   if (!slug || slug.toLowerCase() === INBOX_SLUG) return null;
   const project = await findProjectBySlug(userId, slug);
   if (!project) throw new AppError("not_found", `No project called /${slug.toLowerCase()}.`);
-  return project.id;
+  return project;
 }
 
 /** Creates a project that is not tied to a GitHub repo. */

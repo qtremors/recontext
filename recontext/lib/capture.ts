@@ -3,6 +3,8 @@
 export const INBOX_SLUG = "inbox";
 export const RESERVED_SLUGS: ReadonlySet<string> = new Set([INBOX_SLUG, "settings", "api", "new"]);
 export const MAX_IDEA_LENGTH = 20_000;
+/** Page size for "Load Older" in threads. */
+export const OLDER_PAGE_SIZE = 100;
 
 const SLASH_TOKEN = /^\/([A-Za-z0-9._-]+)(?:\s+|$)/;
 
@@ -134,4 +136,24 @@ export function linkify(text: string): TextPart[] {
   }
   if (last < text.length) parts.push({ kind: "text", value: text.slice(last) });
   return parts;
+}
+
+export type HighlightPart = { text: string; match: boolean };
+
+/** Splits text around case-insensitive matches of the query's words (two letters or more). */
+export function highlightParts(text: string, query: string): HighlightPart[] {
+  const words = [...new Set(query.toLowerCase().split(/\s+/).filter((word) => word.length >= 2))];
+  if (words.length === 0 || !text) return [{ text, match: false }];
+  const escaped = words.sort((a, b) => b.length - a.length).map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const pattern = new RegExp(`(${escaped.join("|")})`, "gi");
+  const parts: HighlightPart[] = [];
+  let last = 0;
+  for (const found of text.matchAll(pattern)) {
+    const start = found.index ?? 0;
+    if (start > last) parts.push({ text: text.slice(last, start), match: false });
+    parts.push({ text: found[0], match: true });
+    last = start + found[0].length;
+  }
+  if (last < text.length) parts.push({ text: text.slice(last), match: false });
+  return parts.length ? parts : [{ text, match: false }];
 }

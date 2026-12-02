@@ -1,31 +1,57 @@
 "use client";
 
-import { ArrowUp, CornerDownRight } from "lucide-react";
+import { ArrowUp, ChevronDown, Hash, Inbox } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useRef, useState, useTransition } from "react";
-import { captureAction } from "@/app/actions";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { ActionResult } from "@/app/actions";
+import { ProjectPicker } from "@/components/ProjectPicker";
+import { Sheet } from "@/components/ui";
 import { applySlashCompletion, INBOX_SLUG, parseCapture, rankSlugs, slashQueryAt } from "@/lib/capture";
 import { cn } from "@/lib/cn";
+import { haptic } from "@/lib/haptics";
 import type { ProjectOption } from "@/lib/data";
+import type { IdeaView } from "@/lib/services/ideas";
 
 type ComposerProps = {
   projects: ProjectOption[];
   /** Thread the composer sits in; text without `/slug` lands here. Null is the Inbox. */
   threadSlug: string | null;
   threadLabel: string;
+  onCapture: (text: string) => Promise<ActionResult<IdeaView>>;
 };
 
 const INBOX_OPTION: ProjectOption = { slug: INBOX_SLUG, name: "Inbox" };
 
-export function Composer({ projects, threadSlug, threadLabel }: ComposerProps) {
+export function Composer({ projects, threadSlug, threadLabel, onCapture }: ComposerProps) {
   const [text, setText] = useState("");
   const [caret, setCaret] = useState(0);
   const [highlight, setHighlight] = useState(0);
   const [dismissed, setDismissed] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState<{ slug: string | null } | null>(null);
-  const [pending, startTransition] = useTransition();
+  const [saved, setSaved] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+  const [picking, setPicking] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null);
+
+  // "/" anywhere outside a field jumps into the composer with a slash typed.
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target as HTMLElement;
+      if (target.closest("input, textarea, select, [contenteditable], dialog")) return;
+      event.preventDefault();
+      const field = input.current;
+      if (!field) return;
+      field.focus();
+      if (!field.value) {
+        setText("/");
+        setCaret(1);
+        setDismissed(false);
+      }
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
 
   const query = dismissed ? null : slashQueryAt(text, caret);
   const suggestions = useMemo(
@@ -36,7 +62,8 @@ export function Composer({ projects, threadSlug, threadLabel }: ComposerProps) {
   const active = Math.min(highlight, Math.max(suggestions.length - 1, 0));
 
   const parsed = parseCapture(text);
-  const target = describeTarget(parsed.slug, projects, threadLabel);
+  const target = describeTarget(parsed.slug, projects, threadSlug, threadLabel);
+  const canSend = !sending && parsed.body.length > 0 && !target.unknown;
 
   function update(value: string, position: number) {
     setText(value);
@@ -44,32 +71,51 @@ export function Composer({ projects, threadSlug, threadLabel }: ComposerProps) {
     setHighlight(0);
     setDismissed(false);
     setError(null);
+    setSaved(null);
+  }
+
+  function focusAt(position: number) {
+    requestAnimationFrame(() => {
+      input.current?.focus();
+      input.current?.setSelectionRange(position, position);
+    });
   }
 
   function complete(slug: string) {
     const next = applySlashCompletion(text, slug);
     update(next.text, next.caret);
     setDismissed(true);
-    requestAnimationFrame(() => {
-      input.current?.focus();
-      input.current?.setSelectionRange(next.caret, next.caret);
-    });
+    focusAt(next.caret);
   }
 
-  function submit() {
-    if (pending || !parsed.body) return;
+  /** Picking from the destination chip rewrites the leading /slug, or removes it for this thread. */
+  function pickTarget(slug: string) {
+    setPicking(false);
+    const body = parsed.slug !== null ? parsed.body : text.trimStart();
+    const isHere = slug === (threadSlug ?? INBOX_SLUG);
+    const next = isHere ? body : `/${slug} ${body}`;
+    update(next, next.length);
+    setDismissed(true);
+    focusAt(next.length);
+  }
+
+  async function submit() {
+    if (!canSend) return;
     const value = text;
-    startTransition(async () => {
-      const result = await captureAction(value, threadSlug);
-      if (!result.ok) {
-        setError(result.error);
-        return;
-      }
-      const landed = result.data.project?.slug ?? null;
-      update("", 0);
-      setSaved(landed === threadSlug ? null : { slug: landed });
-      input.current?.focus();
-    });
+    haptic("tick");
+    // Clear at once; the idea shows in the list while it saves. Restore the text if it fails.
+    update("", 0);
+    setSending(true);
+    const result = await onCapture(value);
+    setSending(false);
+    if (!result.ok) {
+      update(value, value.length);
+      setError(result.error);
+      return;
+    }
+    const landed = result.data.project?.slug ?? null;
+    if (landed !== threadSlug) setSaved(landed ?? INBOX_SLUG);
+    input.current?.focus();
   }
 
   function onKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>) {
@@ -94,18 +140,18 @@ export function Composer({ projects, threadSlug, threadLabel }: ComposerProps) {
     }
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
-      submit();
+      void submit();
     }
   }
 
   return (
-    <div className="border-t border-border bg-surface/80 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur sm:px-6">
-      <div className="relative mx-auto max-w-3xl">
+    <div className="shrink-0 bg-linear-to-t from-bg via-bg to-transparent px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
+      <div className="relative mx-auto max-w-4xl">
         {menuOpen && (
           <ul
             role="listbox"
             aria-label="Projects"
-            className="absolute right-0 bottom-full left-0 z-10 mb-2 max-h-72 overflow-y-auto rounded-2xl border border-border bg-surface py-1 shadow-lg"
+            className="animate-rise absolute right-0 bottom-full left-0 z-10 mb-2 max-h-72 overflow-y-auto overscroll-contain rounded-[24px] bg-raised p-1.5 shadow-2xl shadow-black sm:right-auto sm:w-80"
           >
             {suggestions.map((option, index) => (
               <li key={option.slug} role="option" aria-selected={index === active}>
@@ -114,41 +160,53 @@ export function Composer({ projects, threadSlug, threadLabel }: ComposerProps) {
                   // Keep focus in the textarea while picking.
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => complete(option.slug)}
-                  onMouseEnter={() => setHighlight(index)}
+                  onMouseMove={() => setHighlight(index)}
                   className={cn(
-                    "flex w-full items-baseline gap-2 px-4 py-2 text-left",
-                    index === active && "bg-accent-soft text-accent",
+                    "flex min-h-11 w-full items-center gap-3 rounded-2xl px-3 text-left",
+                    index === active ? "bg-secondary-container text-on-secondary-container" : "text-text",
                   )}
                 >
-                  <span className="font-mono text-sm">/{option.slug}</span>
-                  {option.name.toLowerCase() !== option.slug && <span className="truncate text-xs text-muted">{option.name}</span>}
+                  {option.slug === INBOX_SLUG ? <Inbox className="size-4 opacity-70" /> : <Hash className="size-4 opacity-70" />}
+                  <span className="truncate font-mono text-sm">{option.slug === INBOX_SLUG ? "inbox" : option.slug}</span>
+                  {option.name.toLowerCase() !== option.slug && option.slug !== INBOX_SLUG && (
+                    <span className="ml-auto truncate text-xs opacity-60">{option.name}</span>
+                  )}
                 </button>
               </li>
             ))}
           </ul>
         )}
 
-        <div className="mb-1.5 flex min-h-5 items-center gap-2 px-2 text-xs">
-          {error ? (
-            <span role="alert" className="text-danger">
-              {error}
-            </span>
-          ) : saved && !text ? (
-            <span className="text-done">
-              Saved to{" "}
-              <Link href={saved.slug ? `/p/${saved.slug}` : "/inbox"} className="underline underline-offset-2">
-                {saved.slug ? `/${saved.slug}` : "Inbox"}
-              </Link>
-            </span>
-          ) : (
-            <span className={cn("flex items-center gap-1", target.unknown ? "text-warn" : "text-muted")}>
-              <CornerDownRight className="size-3" />
-              {target.label}
-            </span>
-          )}
-        </div>
+        {(error || saved) && (
+          <div className="animate-rise mb-2 px-3 text-sm">
+            {error ? (
+              <span role="alert" className="text-error">
+                {error}
+              </span>
+            ) : (
+              <span className="text-primary">
+                Saved to{" "}
+                <Link href={saved === INBOX_SLUG ? "/inbox" : `/p/${saved}`} className="font-medium underline underline-offset-2">
+                  {saved === INBOX_SLUG ? "Inbox" : `/${saved}`}
+                </Link>
+              </span>
+            )}
+          </div>
+        )}
 
-        <div className="flex items-end gap-2 rounded-3xl border border-border bg-bg p-1.5 pl-4 focus-within:border-accent">
+        <div className="flex items-end gap-2 rounded-[28px] bg-row p-1.5 ring-1 ring-transparent transition-shadow focus-within:ring-line">
+          <button
+            type="button"
+            onClick={() => setPicking(true)}
+            title="Choose where this idea goes"
+            className={cn(
+              "press flex h-10 max-w-[40%] shrink-0 items-center gap-1 rounded-full pr-2 pl-3 text-sm font-medium",
+              target.unknown ? "bg-error-container text-on-error-container" : "bg-raised-2 text-muted hover:text-text",
+            )}
+          >
+            <span className="truncate font-mono text-[13px]">{target.label}</span>
+            <ChevronDown className="size-4 shrink-0 opacity-70" />
+          </button>
           <textarea
             ref={input}
             value={text}
@@ -156,31 +214,45 @@ export function Composer({ projects, threadSlug, threadLabel }: ComposerProps) {
             onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
             onKeyDown={onKeyDown}
             rows={1}
-            placeholder="/project idea"
+            placeholder="Idea, or /project idea"
             aria-label="New idea"
             enterKeyHint="send"
             autoComplete="off"
-            spellCheck
-            className="auto-grow max-h-60 min-h-6 flex-1 resize-none bg-transparent py-1.5 leading-6 outline-none placeholder:text-muted"
+            className="auto-grow max-h-48 min-h-10 flex-1 resize-none bg-transparent px-1 py-2 text-base md:text-[15px] leading-6 outline-none placeholder:text-faint"
           />
           <button
             type="button"
-            onClick={submit}
-            disabled={pending || !parsed.body || target.unknown}
+            onClick={() => void submit()}
+            disabled={!canSend}
             aria-label="Save idea"
-            className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-accent-fg transition disabled:opacity-40"
+            className="press flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-on-primary disabled:bg-raised-2 disabled:text-faint"
           >
             <ArrowUp className="size-5" />
           </button>
         </div>
       </div>
+
+      <Sheet open={picking} onClose={() => setPicking(false)} title="Save To" width="sm">
+        {picking && (
+          <ProjectPicker
+            projects={projects}
+            current={target.unknown ? "" : (target.slug ?? INBOX_SLUG)}
+            onPick={pickTarget}
+          />
+        )}
+      </Sheet>
     </div>
   );
 }
 
-function describeTarget(slug: string | null, projects: ProjectOption[], threadLabel: string): { label: string; unknown: boolean } {
-  if (slug === null) return { label: threadLabel, unknown: false };
-  if (slug === INBOX_SLUG) return { label: "Inbox", unknown: false };
-  if (projects.some((p) => p.slug === slug)) return { label: `/${slug}`, unknown: false };
-  return { label: `No project called /${slug}`, unknown: true };
+function describeTarget(
+  slug: string | null,
+  projects: ProjectOption[],
+  threadSlug: string | null,
+  threadLabel: string,
+): { label: string; slug: string | null; unknown: boolean } {
+  if (slug === null) return { label: threadLabel, slug: threadSlug, unknown: false };
+  if (slug === INBOX_SLUG) return { label: "Inbox", slug: INBOX_SLUG, unknown: false };
+  if (projects.some((p) => p.slug === slug)) return { label: `/${slug}`, slug, unknown: false };
+  return { label: `/${slug}?`, slug: null, unknown: true };
 }

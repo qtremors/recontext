@@ -3,7 +3,8 @@ import { MAX_IDEA_LENGTH, parseCapture } from "@/lib/capture";
 import { db } from "@/lib/db";
 import { ideas, IDEA_STATUSES, projects, type IdeaSource, type IdeaStatus } from "@/lib/db/schema";
 import { AppError } from "@/lib/errors";
-import { resolveProjectId } from "@/lib/services/projects";
+import { resolveProject, resolveProjectId } from "@/lib/services/projects";
+import type { Project } from "@/lib/db/schema";
 
 export type IdeaView = {
   id: string;
@@ -30,6 +31,7 @@ export type IdeaQuery = {
 };
 
 const DEFAULT_LIMIT = 200;
+const MAX_QUERY_LENGTH = 200;
 const MAX_LIMIT = 500;
 
 export function isStatus(value: unknown): value is IdeaStatus {
@@ -88,7 +90,7 @@ export async function listIdeas(userId: string, options: IdeaQuery): Promise<Ide
   if (status !== "all") filters.push(eq(ideas.status, status));
   if (options.before) filters.push(lt(ideas.createdAt, options.before));
 
-  const query = options.query?.trim();
+  const query = options.query?.trim().slice(0, MAX_QUERY_LENGTH);
   let order: SQL[] = [desc(ideas.createdAt)];
   if (query) {
     const tsQuery = sql`websearch_to_tsquery('simple', ${query})`;
@@ -133,26 +135,42 @@ export type CaptureInput = {
   /** Slug of the thread the text was typed in, used when it has no `/slug`. Null or `inbox` is the Inbox. */
   defaultProjectSlug?: string | null;
   source: IdeaSource;
+  /** Optional id chosen by the client, so an optimistic copy and the saved idea share a key. */
+  id?: string;
 };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Saves one idea from composer-style text and returns it. */
 export async function captureIdea(userId: string, input: CaptureInput): Promise<IdeaView> {
   const parsed = parseCapture(input.text);
   // Both paths resolve through the user's own projects, so a client can never file into someone else's.
-  const projectId = await resolveProjectId(userId, parsed.slug ?? input.defaultProjectSlug);
-  return insertIdea(userId, projectId, cleanBody(parsed.body), input.source);
+  const project = await resolveProject(userId, parsed.slug ?? input.defaultProjectSlug);
+  if (input.id !== undefined && !UUID.test(input.id)) throw new AppError("bad_request", "Invalid idea id.");
+  return insertIdea(userId, project, cleanBody(parsed.body), input.source, input.id);
 }
 
 /** Saves one idea with an explicit project slug (`inbox` or empty for the Inbox). */
 export async function addIdea(userId: string, projectSlug: string | null | undefined, body: string, source: IdeaSource): Promise<IdeaView> {
-  const projectId = await resolveProjectId(userId, projectSlug);
-  return insertIdea(userId, projectId, cleanBody(body), source);
+  const project = await resolveProject(userId, projectSlug);
+  return insertIdea(userId, project, cleanBody(body), source);
 }
 
-async function insertIdea(userId: string, projectId: string | null, body: string, source: IdeaSource): Promise<IdeaView> {
-  const id = crypto.randomUUID();
-  await db().insert(ideas).values({ id, userId, projectId, body, source });
-  return getIdea(userId, id);
+async function insertIdea(
+  userId: string,
+  project: Project | null,
+  body: string,
+  source: IdeaSource,
+  id: string = crypto.randomUUID(),
+): Promise<IdeaView> {
+  const [row] = await db()
+    .insert(ideas)
+    .values({ id: id.toLowerCase(), userId, projectId: project?.id ?? null, body, source })
+    .onConflictDoNothing({ target: ideas.id })
+    .returning();
+  // Nothing inserted means this id was saved already (a retried send): return that idea.
+  if (!row) return getIdea(userId, id.toLowerCase());
+  return toView({ ...row, projectSlug: project?.slug ?? null, projectName: project?.name ?? null });
 }
 
 export type IdeaPatch = {

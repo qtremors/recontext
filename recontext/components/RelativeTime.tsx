@@ -34,23 +34,55 @@ function getSnapshot(): number {
 /** Zero during server rendering and hydration, so local time never causes a mismatch. */
 const getServerSnapshot = () => 0;
 
-function format(date: Date, current: number): string {
+/** Current time to the minute after hydration; 0 before it. */
+export function useNow(): number {
+  return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+}
+
+function sameDay(a: Date, b: Date): boolean {
+  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+}
+
+/** Local day key and label for grouping. Before hydration it falls back to the UTC date. */
+export function dayOf(iso: string, current: number): { key: string; label: string } {
+  if (!current) return { key: iso.slice(0, 10), label: iso.slice(0, 10) };
+  const date = new Date(iso);
+  const today = new Date(current);
+  const yesterday = new Date(current - DAY);
+  const key = `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+  if (sameDay(date, today)) return { key, label: "Today" };
+  if (sameDay(date, yesterday)) return { key, label: "Yesterday" };
+  const sameYear = date.getFullYear() === today.getFullYear();
+  return {
+    key,
+    label: date.toLocaleDateString(undefined, {
+      weekday: current - date.getTime() < 7 * DAY ? "long" : "short",
+      day: "numeric",
+      month: "short",
+      year: sameYear ? undefined : "numeric",
+    }),
+  };
+}
+
+function format(date: Date, current: number, mode: "relative" | "clock"): string {
+  const time = date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  if (mode === "clock") return time;
   const diff = current - date.getTime();
   if (diff < MINUTE) return "Just now";
   if (diff < HOUR) return `${Math.floor(diff / MINUTE)}m ago`;
-  const time = date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-  if (diff < DAY && new Date(current).getDate() === date.getDate()) return time;
+  if (diff < DAY && sameDay(date, new Date(current))) return time;
   if (diff < 7 * DAY) return `${date.toLocaleDateString(undefined, { weekday: "short" })} ${time}`;
   const sameYear = new Date(current).getFullYear() === date.getFullYear();
   return date.toLocaleDateString(undefined, { day: "numeric", month: "short", year: sameYear ? undefined : "numeric" });
 }
 
-export function RelativeTime({ iso }: { iso: string }) {
-  const current = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+/** "clock" shows only the time, for rows under a day heading. */
+export function RelativeTime({ iso, mode = "relative" }: { iso: string; mode?: "relative" | "clock" }) {
+  const current = useNow();
   const date = new Date(iso);
   return (
-    <time dateTime={iso} title={current ? date.toLocaleString() : iso}>
-      {current ? format(date, current) : iso.slice(0, 10)}
+    <time dateTime={iso} title={current ? date.toLocaleString() : iso} suppressHydrationWarning>
+      {current ? format(date, current, mode) : iso.slice(11, 16)}
     </time>
   );
 }

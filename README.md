@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="recontext/public/recontext.png" alt="ReConText Logo" width="120"/>
+  <img src="recontext/public/recontext.svg" alt="ReConText Logo" width="120"/>
 </p>
 
 <h1 align="center">ReConText</h1>
@@ -33,7 +33,9 @@
 | 🤖 **MCP Server** | Agents list projects, read, search, add and close ideas at `/api/mcp`. |
 | 🔌 **REST API** | The same operations over `/api/v1` for scripts and the Android app. |
 | 🔍 **Search** | Full-text and substring search across every project. |
-| 📱 **Mobile Ready** | Works in a phone browser, with a drawer for projects. |
+| ↩️ **Instant With Undo** | Ideas and actions show at once; anything that leaves the view can be undone in place. Swipe an idea to mark it done. |
+| 🧭 **Jump Anywhere** | `Ctrl K` switches projects; `/` anywhere starts an idea. |
+| 📱 **Installable** | Pure black theme for any screen size, installs like an app, and adds **Share to ReConText** on Android. |
 
 ---
 
@@ -76,7 +78,7 @@ claude mcp add --transport http --scope user recontext https://<your-app>/api/mc
 
 | Layer | Technology |
 |-------|------------|
-| **Web** | Next.js 16 App Router, React 19, Tailwind CSS 4 |
+| **Web** | Next.js 16 App Router, React 19, Tailwind CSS 4, Roboto Flex |
 | **Data** | Neon Postgres, Drizzle ORM |
 | **Auth** | Better Auth with GitHub |
 | **Agents** | MCP over Streamable HTTP via `mcp-handler` |

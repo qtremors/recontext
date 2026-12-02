@@ -1,17 +1,20 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { OLDER_PAGE_SIZE } from "@/lib/capture";
 import { AppError, errorMessage } from "@/lib/errors";
 import { requireUser } from "@/lib/session";
-import { syncRepos, type SyncResult } from "@/lib/services/github";
+import { syncRepos, syncReposIfStale, type SyncResult } from "@/lib/services/github";
 import {
   captureIdea,
   deleteIdea,
   isStatus,
+  listIdeas,
+  parseStatusFilter,
   updateIdea,
   type IdeaView,
 } from "@/lib/services/ideas";
-import { createProject, deleteManualProject } from "@/lib/services/projects";
+import { createProject, deleteManualProject, resolveProjectId } from "@/lib/services/projects";
 import { createToken, revokeToken, type TokenView } from "@/lib/services/tokens";
 
 // Server actions are public HTTP endpoints: every one starts with requireUser()
@@ -30,8 +33,24 @@ async function attempt<T>(body: (userId: string) => Promise<T>): Promise<ActionR
   }
 }
 
-export async function captureAction(text: string, threadSlug: string | null): Promise<ActionResult<IdeaView>> {
-  return attempt((userId) => captureIdea(userId, { text: String(text), defaultProjectSlug: threadSlug, source: "web" }));
+export async function captureAction(text: string, threadSlug: string | null, clientId?: string): Promise<ActionResult<IdeaView>> {
+  return attempt((userId) =>
+    captureIdea(userId, { text: String(text), defaultProjectSlug: threadSlug, source: "web", id: clientId }),
+  );
+}
+
+/** A page of ideas created before `before`, oldest first. Read-only, so nothing is revalidated. */
+export async function olderIdeasAction(threadSlug: string | null, status: string, before: string): Promise<ActionResult<IdeaView[]>> {
+  const user = await requireUser();
+  try {
+    const cursor = new Date(before);
+    if (Number.isNaN(cursor.getTime())) throw new AppError("bad_request", "Invalid cursor.");
+    const projectId = await resolveProjectId(user.id, threadSlug);
+    const page = await listIdeas(user.id, { projectId, status: parseStatusFilter(status), before: cursor, limit: OLDER_PAGE_SIZE });
+    return { ok: true, data: page.toReversed() };
+  } catch (error) {
+    return { ok: false, error: errorMessage(error) };
+  }
 }
 
 export async function setStatusAction(id: string, status: string): Promise<ActionResult<IdeaView>> {
@@ -58,6 +77,18 @@ export async function deleteIdeaAction(id: string): Promise<ActionResult> {
 
 export async function syncReposAction(): Promise<ActionResult<SyncResult>> {
   return attempt((userId) => syncRepos(userId));
+}
+
+/** Background sync the shell starts after render. Null when nothing was stale. */
+export async function autoSyncAction(): Promise<ActionResult<SyncResult | null>> {
+  const user = await requireUser();
+  try {
+    const result = await syncReposIfStale(user.id);
+    if (result) revalidatePath("/", "layout");
+    return { ok: true, data: result };
+  } catch (error) {
+    return { ok: false, error: errorMessage(error) };
+  }
 }
 
 export async function createProjectAction(name: string): Promise<ActionResult<{ slug: string }>> {

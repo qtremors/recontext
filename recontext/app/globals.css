@@ -1,85 +1,107 @@
 @import "tailwindcss";
 
+/*
+ * Pure black (OLED) theme. Accent roles come from Material Color Utilities
+ * (SchemeTonalSpot, dark) for seed #2F6FE4, the logo blue. Surfaces follow the
+ * pure black rules: page is black, rows step up in small neutral grays.
+ */
 :root {
-  --bg: #f5f7fb;
-  --surface: #ffffff;
-  --surface-2: #edf1f7;
-  --border: #dbe1ea;
-  --text: #121826;
-  --muted: #5d6677;
-  --accent: #2f6fe4;
-  --accent-fg: #ffffff;
-  --accent-soft: #e2ebfd;
-  --danger: #c93a3a;
-  --danger-soft: #fbe6e6;
-  --done: #1f8a55;
-  --done-soft: #e0f3e8;
-  --warn: #a86400;
-  --warn-soft: #fbefd9;
-  color-scheme: light;
-}
+  color-scheme: dark;
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0d1015;
-    --surface: #151a21;
-    --surface-2: #1d232c;
-    --border: #2a323d;
-    --text: #e6eaf0;
-    --muted: #8d97a7;
-    --accent: #6394f6;
-    --accent-fg: #0b1220;
-    --accent-soft: #1a2944;
-    --danger: #ef7474;
-    --danger-soft: #3a1c1f;
-    --done: #5cc98f;
-    --done-soft: #163024;
-    --warn: #e6a948;
-    --warn-soft: #35290f;
-    color-scheme: dark;
-  }
+  --bg: #000000;
+  --row: #141414;
+  --raised: #1a1a1a;
+  --raised-2: #262626;
+
+  --on-surface: #e2e2e9;
+  --on-surface-variant: #c5c6d0;
+  --outline: #8f9099;
+  --outline-variant: #44464f;
+
+  --primary: #b0c6ff;
+  --on-primary: #152e60;
+  --primary-container: #2e4578;
+  --on-primary-container: #d9e2ff;
+  --secondary-container: #404659;
+  --on-secondary-container: #dce2f9;
+  --tertiary: #e0bbdd;
+  --tertiary-container: #593d5a;
+  --on-tertiary-container: #fdd7fa;
+  --error: #ffb4ab;
+  --on-error: #690005;
+  --error-container: #93000a;
+  --on-error-container: #ffdad6;
+
+  /* Damped springs (zeta 0.8 / 0.85) sampled into linear(). */
+  --spring: linear(0, 0.035, 0.121, 0.234, 0.355, 0.474, 0.584, 0.681, 0.763, 0.83, 0.884, 0.925, 0.957, 0.979, 0.995, 1.005, 1.011, 1.014, 1.015, 1.015, 1.014, 1.012, 1.01, 1.008, 1.007, 1.005, 1.004, 1.003, 1.002, 1.001, 1);
+  --spring-duration: 392ms;
+  --spring-fast: linear(0, 0.047, 0.156, 0.29, 0.427, 0.553, 0.663, 0.754, 0.826, 0.882, 0.923, 0.953, 0.974, 0.988, 0.997, 1.002, 1.005, 1.006, 1.006, 1.006, 1.005, 1.004, 1.003, 1.003, 1);
+  --spring-fast-duration: 239ms;
 }
 
 @theme inline {
   --color-bg: var(--bg);
-  --color-surface: var(--surface);
-  --color-surface-2: var(--surface-2);
-  --color-border: var(--border);
-  --color-text: var(--text);
-  --color-muted: var(--muted);
-  --color-accent: var(--accent);
-  --color-accent-fg: var(--accent-fg);
-  --color-accent-soft: var(--accent-soft);
-  --color-danger: var(--danger);
-  --color-danger-soft: var(--danger-soft);
-  --color-done: var(--done);
-  --color-done-soft: var(--done-soft);
-  --color-warn: var(--warn);
-  --color-warn-soft: var(--warn-soft);
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --color-row: var(--row);
+  --color-raised: var(--raised);
+  --color-raised-2: var(--raised-2);
+  --color-text: var(--on-surface);
+  --color-muted: var(--on-surface-variant);
+  --color-faint: var(--outline);
+  --color-line: var(--outline-variant);
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-primary-container: var(--primary-container);
+  --color-on-primary-container: var(--on-primary-container);
+  --color-secondary-container: var(--secondary-container);
+  --color-on-secondary-container: var(--on-secondary-container);
+  --color-tertiary: var(--tertiary);
+  --color-tertiary-container: var(--tertiary-container);
+  --color-on-tertiary-container: var(--on-tertiary-container);
+  --color-error: var(--error);
+  --color-on-error: var(--on-error);
+  --color-error-container: var(--error-container);
+  --color-on-error-container: var(--on-error-container);
+
+  --font-sans: var(--font-flex), ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, "Cascadia Code", "JetBrains Mono", Menlo, Consolas, monospace;
+
+  --radius-field: 16px;
+  --radius-group: 24px;
+  --radius-sheet: 28px;
+
+  --ease-spring: var(--spring);
+  --ease-spring-fast: var(--spring-fast);
 }
 
 html,
 body {
   height: 100%;
+  background: var(--bg);
 }
 
 body {
-  background: var(--bg);
-  color: var(--text);
+  color: var(--on-surface);
   font-family: var(--font-sans);
+  font-variation-settings: "opsz" 16;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
 }
 
 ::selection {
-  background: var(--accent-soft);
+  background: var(--primary-container);
+  color: var(--on-primary-container);
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--primary);
   outline-offset: 2px;
+}
+
+input,
+textarea,
+select {
+  font: inherit;
 }
 
 ::-webkit-scrollbar {
@@ -88,12 +110,130 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--border);
+  background: var(--raised-2);
   border: 3px solid transparent;
   border-radius: 999px;
   background-clip: padding-box;
 }
 
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Textareas that grow with their content where the browser supports it. */
 .auto-grow {
   field-sizing: content;
+}
+
+/* Pressable: pill corners tighten with a spring while pressed (the web form of ButtonDefaults.shapes()). */
+.press {
+  transition:
+    border-radius var(--spring-fast-duration) var(--spring-fast),
+    transform var(--spring-fast-duration) var(--spring-fast),
+    background-color 150ms ease-out,
+    color 150ms ease-out,
+    opacity 150ms ease-out;
+}
+
+.press:active:not(:disabled) {
+  border-radius: 12px;
+  transform: scale(0.97);
+}
+
+/* Touch-only press feedback for content that isn't a button (idea bubbles). */
+@media (hover: none) {
+  .press-touch {
+    transition:
+      border-radius var(--spring-fast-duration) var(--spring-fast),
+      transform var(--spring-fast-duration) var(--spring-fast);
+  }
+
+  .press-touch:active {
+    border-radius: 14px;
+    transform: scale(0.98);
+  }
+}
+
+/* Connected groups: 2px gaps, 6px inner corners, 24px outer corners. */
+.group-connected {
+  display: grid;
+  gap: 2px;
+}
+
+.group-connected > * {
+  border-radius: 6px;
+  background: var(--row);
+}
+
+.group-connected > :first-child {
+  border-top-left-radius: var(--radius-group);
+  border-top-right-radius: var(--radius-group);
+}
+
+.group-connected > :last-child {
+  border-bottom-left-radius: var(--radius-group);
+  border-bottom-right-radius: var(--radius-group);
+}
+
+/* Entry motion for sheets, menus and new bubbles. */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@utility animate-rise {
+  animation: rise var(--spring-duration) var(--spring) both;
+}
+
+@utility animate-sheet {
+  animation: sheet-up var(--spring-duration) var(--spring) both;
+}
+
+@utility animate-fade {
+  animation: fade-in 180ms ease-out both;
+}
+
+.skeleton {
+  background: linear-gradient(90deg, var(--row) 25%, var(--raised) 50%, var(--row) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.6);
+  backdrop-filter: blur(2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+
+  .press:active:not(:disabled) {
+    transform: none;
+  }
 }
