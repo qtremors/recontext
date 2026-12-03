@@ -13,7 +13,7 @@ import {
 
 describe("parseCapture", () => {
   it("splits a leading slug from the body", () => {
-    assert.deepEqual(parseCapture("/arcile fix the path bar"), { slug: "arcile", body: "fix the path bar" });
+    assert.deepEqual(parseCapture("/website fix the footer links"), { slug: "website", body: "fix the footer links" });
   });
 
   it("lowercases the slug and keeps body newlines", () => {
@@ -21,7 +21,7 @@ describe("parseCapture", () => {
   });
 
   it("accepts a slug with no body", () => {
-    assert.deepEqual(parseCapture("/arcile"), { slug: "arcile", body: "" });
+    assert.deepEqual(parseCapture("/website"), { slug: "website", body: "" });
   });
 
   it("returns no slug for plain text or a bare slash", () => {
@@ -81,23 +81,23 @@ describe("slashQueryAt", () => {
 
 describe("applySlashCompletion", () => {
   it("replaces the token and keeps the rest of the text", () => {
-    assert.deepEqual(applySlashCompletion("/ar fix it", "arcile"), { text: "/arcile fix it", caret: 8 });
-    assert.deepEqual(applySlashCompletion("/ar", "arcile"), { text: "/arcile ", caret: 8 });
+    assert.deepEqual(applySlashCompletion("/ar fix it", "archer"), { text: "/archer fix it", caret: 8 });
+    assert.deepEqual(applySlashCompletion("/ar", "archer"), { text: "/archer ", caret: 8 });
   });
 });
 
 describe("rankSlugs", () => {
   const projects = [
-    { slug: "arcile", name: "arcile" },
-    { slug: "arcade-nexus", name: "arcade-nexus" },
+    { slug: "archer", name: "archer" },
+    { slug: "arc-studio", name: "arc-studio" },
     { slug: "recontext", name: "ReConText" },
-    { slug: "cosmos", name: "cosmos" },
+    { slug: "chasm", name: "chasm" },
   ];
 
   it("orders exact, prefix, substring and subsequence matches", () => {
-    assert.deepEqual(rankSlugs(projects, "arc").map((p) => p.slug), ["arcile", "arcade-nexus"]);
+    assert.deepEqual(rankSlugs(projects, "arc").map((p) => p.slug), ["archer", "arc-studio"]);
     assert.deepEqual(rankSlugs(projects, "context").map((p) => p.slug), ["recontext"]);
-    assert.deepEqual(rankSlugs(projects, "csm").map((p) => p.slug), ["cosmos"]);
+    assert.deepEqual(rankSlugs(projects, "csm").map((p) => p.slug), ["chasm"]);
   });
 
   it("returns the first items for an empty query", () => {
@@ -127,16 +127,16 @@ describe("linkify", () => {
 
 describe("highlightParts", () => {
   it("marks every case-insensitive match of each word", () => {
-    assert.deepEqual(highlightParts("Fix the Path bar path", "path"), [
+    assert.deepEqual(highlightParts("Fix the Footer link footer", "footer"), [
       { text: "Fix the ", match: false },
-      { text: "Path", match: true },
-      { text: " bar ", match: false },
-      { text: "path", match: true },
+      { text: "Footer", match: true },
+      { text: " link ", match: false },
+      { text: "footer", match: true },
     ]);
   });
 
   it("prefers the longer word when words overlap", () => {
-    assert.deepEqual(highlightParts("pathbar", "path pathbar"), [{ text: "pathbar", match: true }]);
+    assert.deepEqual(highlightParts("footnote", "foot footnote"), [{ text: "footnote", match: true }]);
   });
 
   it("ignores one-letter words and treats regex characters literally", () => {

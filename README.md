@@ -1,64 +1,51 @@
 <p align="center">
-  <img src="recontext/public/recontext.svg" alt="ReConText Logo" width="120"/>
+  <img src="docs/assets/recontext.svg" alt="ReConText Logo" width="120"/>
 </p>
 
-<h1 align="center">ReConText</h1>
+<h1 align="center"><a href="https://qtremors.github.io/recontext/">ReConText</a></h1>
 
 <p align="center">
   Project ideas, filed by <code>/name</code>, handed to your agents over MCP.
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Next.js-16-black?logo=next.js" alt="Next.js">
-  <img src="https://img.shields.io/badge/React-19-blue?logo=react" alt="React">
-  <img src="https://img.shields.io/badge/TypeScript-5-blue?logo=typescript" alt="TypeScript">
-  <img src="https://img.shields.io/badge/Neon-Postgres-00e599?logo=postgresql&logoColor=white" alt="Neon Postgres">
-  <img src="https://img.shields.io/badge/MCP-Server-6b4fbb" alt="MCP Server">
+  <a href="https://re-context.vercel.app"><img src="https://img.shields.io/badge/Open%20App-Web-b0c6ff?logo=vercel&logoColor=black" alt="Open App" height="32"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/qtremors/recontext/stargazers"><img src="https://img.shields.io/github/stars/qtremors/recontext?color=2e4578" alt="Stars"></a>
+  <a href="https://github.com/qtremors/recontext/forks"><img src="https://img.shields.io/github/forks/qtremors/recontext?color=404659" alt="Forks"></a>
+  <img src="https://img.shields.io/github/package-json/v/qtremors/recontext?filename=recontext%2Fpackage.json&label=version&color=593d5a" alt="Version">
   <img src="https://img.shields.io/badge/License-TSL-red" alt="License">
 </p>
 
 > [!NOTE]
-> **Personal project.** Sign-in is limited to the GitHub logins in `ALLOWED_GITHUB_USERS`.
+> **Personal and self-hosted:** each deployment signs in only the GitHub logins in `ALLOWED_GITHUB_USERS`, and ideas live in that deployment's own database.
 
----
+## Why ReConText
 
-## ✨ Features
+Ideas for projects show up at random times, usually on a phone. Dropping them into a self-chat means scrolling, copying, pasting and deleting later. ReConText files each idea under its repo the moment you type it, tracks it on a board, and lets your coding agents read and close it over MCP.
 
-| Feature | Description |
-|---------|-------------|
-| 💬 **Chat Capture** | Type `/arcile fix the path bar` and it lands in that project. No prefix goes to the current thread or the Inbox. |
-| ⌨️ **Slash Completion** | `/` lists your projects with fuzzy matching. Arrows, Enter or Tab to pick. |
-| 🐙 **GitHub Repos As Projects** | Sign in with GitHub. Repos sync on first visit and every 6 hours after. |
-| 🗂️ **Kanban Board** | Open, In Progress, Done and Dropped columns per project or across all of them. Drag cards or use quick actions. |
-| ✅ **Track, Don't Delete** | Start, finish or drop ideas instead of deleting them. Reopen, edit, move or copy any idea. |
-| 🤖 **MCP Server** | Agents list projects, read, search, add, start, close and delete ideas at `/api/mcp`. |
-| 🔌 **REST API** | The same operations over `/api/v1` for scripts and the Android app. |
-| 🔍 **Search** | Full-text and substring search across every project. |
-| ↩️ **Instant With Undo** | Ideas and actions show at once; anything that leaves the view can be undone in place. Swipe an idea to mark it done. |
-| 🧭 **Jump Anywhere** | `Ctrl K` switches projects; `/` anywhere starts an idea. |
-| 📱 **Phone First** | Bottom navigation on phones, a rail on tablets, a project pane on large screens. Installs like an app and adds **Share to ReConText** on Android. |
+## Use It
 
----
+Open the [web app](https://re-context.vercel.app) and sign in with GitHub. On Android, install it from Chrome's menu to get an app icon and **Share to ReConText** in the share sheet. An Android app is planned.
 
-## 🚀 Quick Start
+To run your own deployment, follow [Setup](DEVELOPMENT.md#setup) in the developer guide.
 
-```bash
-git clone https://github.com/qtremors/recontext.git
-cd recontext/recontext
-npm install
+## Features
 
-cp .env.example .env.local   # fill in Neon, GitHub and auth values
-npx drizzle-kit migrate      # create the tables (reads DATABASE_URL from .env.local)
-npm run dev
-```
+- **Capture by name:** Type `/website fix the footer links` and it files under that project. Without a `/name`, it stays in the thread you are in or the Inbox.
+- **Repos are projects:** GitHub sign-in syncs your repos, private ones included, on first visit and every 6 hours.
+- **Kanban board:** Open, In Progress, Done and Dropped, per project or across all of them. Drag cards or use their quick actions.
+- **Track, don't delete:** Start, finish, drop or reopen ideas. Edit, move or copy any of them, and undo moves in place.
+- **Agents over MCP:** Agents list projects, read, search, add, start, close and, when asked, delete ideas.
+- **REST API:** The same actions over `/api/v1` for scripts and the upcoming Android app.
+- **Phone first:** Bottom navigation, swipe to mark done, haptics, and a layout that adapts to tablets and desktops.
+- **Fast:** Every action shows at once, `Ctrl K` jumps to any project, and `/` anywhere starts an idea.
 
-Visit **http://localhost:3000**. Setup for Neon, the GitHub App and Vercel is in [DEVELOPMENT.md](DEVELOPMENT.md#setup).
+## Connect An Agent
 
----
-
-## 🤖 Connect An Agent
-
-Create a token in **Settings → Agent Access**, then:
+Create a token in **Settings, Agent Access**, then:
 
 ```bash
 claude mcp add --transport http --scope user recontext https://<your-app>/api/mcp \
@@ -67,62 +54,41 @@ claude mcp add --transport http --scope user recontext https://<your-app>/api/mc
 
 | Tool | Does |
 |------|------|
-| `list_projects` | Projects with open idea counts |
+| `list_projects` | Projects with active idea counts |
 | `get_ideas` | Ideas for a project, the Inbox, or everything |
 | `search_ideas` | Text search across ideas |
 | `add_idea` | Save an idea to a project or the Inbox |
 | `update_idea` | Start, finish, drop or reopen; move; edit |
 | `delete_idea` | Delete for good, only when asked |
 
----
+## Community And Support
 
-## 🛠️ Tech Stack
+- Report bugs or request features through [GitHub Issues](https://github.com/qtremors/recontext/issues).
+- Review changes in the [changelog](CHANGELOG.md).
+- Read the [privacy policy](PRIVACY.md).
 
-| Layer | Technology |
-|-------|------------|
-| **Web** | Next.js 16 App Router, React 19, Tailwind CSS 4, Roboto Flex |
-| **Data** | Neon Postgres, Drizzle ORM |
-| **Auth** | Better Auth with GitHub |
-| **Agents** | MCP over Streamable HTTP via `mcp-handler` |
-| **Hosting** | Vercel |
+## Credits
 
----
+ReConText is built by [Tremors](https://github.com/qtremors). Thanks to the maintainers of:
 
-## 📁 Project Structure
+- [Next.js](https://nextjs.org/), [React](https://react.dev/) and [Tailwind CSS](https://tailwindcss.com/)
+- [Drizzle ORM](https://orm.drizzle.team/) and the [Neon serverless driver](https://github.com/neondatabase/serverless)
+- [Better Auth](https://www.better-auth.com/)
+- The [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk), [mcp-handler](https://github.com/vercel/mcp-handler) and [Zod](https://zod.dev/)
+- [Lucide](https://lucide.dev/), [clsx](https://github.com/lukeed/clsx) and [tailwind-merge](https://github.com/dcastil/tailwind-merge)
+- [Roboto Flex](https://github.com/googlefonts/roboto-flex) for the app and website type
 
-```
-recontext/
-├── recontext/            # Next.js app (Vercel root directory)
-│   ├── app/              # Pages, server actions, REST and MCP routes
-│   ├── components/       # Shell, thread, composer, settings UI
-│   ├── lib/              # Auth, database, capture parsing, services
-│   ├── drizzle/          # SQL migrations
-│   └── tests/            # Node test runner tests
-├── DEVELOPMENT.md
-├── CHANGELOG.md
-├── TASKS.md
-├── LICENSE.md
-└── README.md
-```
+Each project remains the property of its respective authors and is used under its own license.
 
----
+## For Developers
 
-## 📚 Documentation
+Architecture, setup, the data model, the REST API and MCP reference, and testing live in [DEVELOPMENT.md](DEVELOPMENT.md). Open work is tracked in [TASKS.md](TASKS.md).
 
-| Document | Description |
-|----------|-------------|
-| [DEVELOPMENT.md](DEVELOPMENT.md) | Architecture, setup, API and MCP reference |
-| [CHANGELOG.md](CHANGELOG.md) | Version history |
-| [TASKS.md](TASKS.md) | Backlog |
-| [LICENSE.md](LICENSE.md) | License terms and attribution |
+## License
 
----
+ReConText is source-available under the **Tremors Source License (TSL) Version 2.0**. Viewing, forking and derivative works require attribution; commercial use requires written permission.
 
-## 📄 License
-
-**Tremors Source License (TSL) Version 2.0** - Source-available license allowing viewing, forking, and derivative works with **mandatory attribution**. Commercial use requires written permission.
-
-See [LICENSE.md](LICENSE.md) for full terms.
+Read [LICENSE.md](LICENSE.md) or the [web version](https://qtremors.github.io/license).
 
 ---
 

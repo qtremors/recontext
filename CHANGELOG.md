@@ -1,10 +1,20 @@
 # ReConText Changelog
 
 > **Project:** ReConText  
-> **Version:** 0.0.5  
-> **Last Updated:** 2026-12-02
+> **Version:** 0.0.6  
+> **Last Updated:** 2026-12-03
 
 ---
+
+## [0.0.6] - 2026-12-03
+
+### Added
+- **Website**: Project site in `docs/` for GitHub Pages, with live GitHub stats.
+- **Privacy Policy**: What ReConText stores and why.
+
+### Changed
+- README reorganized: why, use, features, agents, support, credits.
+- Examples no longer name other projects.
 
 ## [0.0.5] - 2026-12-02
 

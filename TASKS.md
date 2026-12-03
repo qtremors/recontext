@@ -1,8 +1,8 @@
 # ReConText Task Backlog
 
 > **Project:** ReConText  
-> **Version:** 0.0.5  
-> **Last Updated:** 2026-12-02
+> **Version:** 0.0.6  
+> **Last Updated:** 2026-12-03
 
 ---
 
@@ -13,6 +13,8 @@
 - [ ] **SETUP-0002 - Verify Against a Live Database**
   - **Current:** Sign-in, repo sync and capture ran locally against Neon. MCP tool calls and the deployed site have not been tried.
   - **Change:** Connect an agent to the deployed site and run each tool once.
+- [ ] **SETUP-0003 - Turn On GitHub Pages**
+  - **Change:** In the repository's Settings, Pages, serve branch `main`, folder `/docs`, so the website goes live at `qtremors.github.io/recontext`.
 
 ## Android
 
@@ -31,3 +33,9 @@
 - [ ] **FEAT-0005 - MCP OAuth**
   - **Current:** MCP uses bearer tokens, which Claude Code supports through headers.
   - **Change:** OAuth so claude.ai can add it as a connector.
+
+## Docs
+
+- [ ] **DOC-0001 - Add Real Screenshots**
+  - **Current:** No device captures exist, so the README has no Screenshots section and the website hero shows the logo.
+  - **Change:** Capture Inbox, a project thread, the board, Projects and Settings on a phone, convert to lossless WebP in `docs/Screenshots/`, and add them to the README and the website hero.

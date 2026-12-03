@@ -2,7 +2,7 @@
 
 How ReConText is built, how to set it up, and the rules the code follows.
 
-**Version:** 0.0.5 | **Last Updated:** 2026-12-02
+**Version:** 0.0.6 | **Last Updated:** 2026-12-03
 
 ---
 
@@ -20,6 +20,7 @@ How ReConText is built, how to set it up, and the rules the code follows.
 - [UI](#ui)
 - [Rules the Code Follows](#rules-the-code-follows)
 - [Testing](#testing)
+- [Website](#website)
 - [Troubleshooting](#troubleshooting)
 
 ---
@@ -89,6 +90,8 @@ Copy `recontext/.env.example` to `.env.local` and fill it in. On Vercel, set the
 Nothing reads these at import time, so `next build` works without them.
 
 ## Structure
+
+Repository root: `recontext/` is the web app (Vercel root directory), `docs/` is the GitHub Pages website, and `README.md`, `DEVELOPMENT.md`, `CHANGELOG.md`, `TASKS.md`, `PRIVACY.md` and `LICENSE.md` sit beside them. The tree below is the web app.
 
 ```text
 recontext/
@@ -160,8 +163,8 @@ It runs from **Sync** in Settings, and from the browser after a page shows when 
 
 | Input | Result |
 |-------|--------|
-| `/arcile fix the path bar` | Project `arcile`, body `fix the path bar` |
-| `fix the path bar` | The thread it was typed in (Inbox on `/inbox`) |
+| `/website fix the footer links` | Project `website`, body `fix the footer links` |
+| `fix the footer links` | The thread it was typed in (Inbox on `/inbox`) |
 | `/inbox some thought` | Inbox, from any thread |
 | `/usr/bin is odd` | No slug (the token must be followed by whitespace or the end) |
 | `/unknown idea` | Rejected with "No project called /unknown" |
@@ -236,6 +239,22 @@ From `recontext/`:
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run lint` | ESLint with Next and React Compiler rules |
 | `npm run build` | Production build |
+
+## Website
+
+`docs/` is the project website, served by GitHub Pages (Settings, Pages, branch `main`, folder `/docs`). It is plain HTML, CSS and JavaScript with no build step.
+
+| File | Holds |
+|------|-------|
+| `index.html` | The page, with an inline Lucide icon sprite |
+| `styles.css` | The app's pure black tokens and springs; phone first, hover effects only where hovering exists |
+| `scripts.js` | Reveal on scroll (everything shows after a timeout), expressive shapes, copy button, GitHub stats |
+| `assets/` | Logo, social image (`recontext-feature.png`), developer avatar, and Roboto Flex with its OFL license |
+
+- **Only GitHub is contacted:** the repo API for stars and forks, the releases API for download counts, and the raw `recontext/package.json` on `main` for the version when there are no releases.
+- **Download stats and the APK button** stay hidden or disabled until a release exists; a release with an `.apk` asset turns the Android button into a direct download.
+- **No screenshots yet:** the hero uses the logo and expressive shapes. Add real device captures as lossless WebP when they exist.
+- Preview locally with `python -m http.server` from `docs/`; opening the file directly skips the stylesheet in some previews.
 
 ## Troubleshooting
 
